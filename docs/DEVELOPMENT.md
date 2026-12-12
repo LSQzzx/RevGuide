@@ -1,0 +1,26 @@
+# Build and verification
+
+Target macOS arm64 with Xcode Command Line Tools and an installed JDK 21. Gradle 8.14.3 is pinned. Run commands from the repository root.
+
+```sh
+export JAVA_HOME=$(/usr/libexec/java_home -v 21)
+scripts/prepare
+scripts/run
+```
+
+Pass an existing official ghidra_12.1.2_PUBLIC_20260605.zip to scripts/prepare to skip downloading. The script verifies SHA-256, unpacks to .deps and compiles the ARM64 decompiler and both GNU demanglers. It leaves external installations untouched. Gradle resolves the application dependencies on first use.
+
+```sh
+./gradlew test
+scripts/smoke
+scripts/check
+scripts/package
+scripts/dmg
+scripts/verify-image
+```
+
+scripts/smoke opens a real window using an isolated temporary home. scripts/check also builds three cross-format fixtures with rust-lld. Set LLD to an equivalent multi-flavor linker if the default Rust stable arm64 toolchain is unavailable. All fixtures come from fixtures/demo.c. The full test uses deterministic controller decisions, verifies code references, edits a function, applies and checks DemoHeader, reopens an immutable checkpoint and forks an independent program. The verify-image test mounts the built image read-only and runs the checks using only the packaged JVM and binaries.
+
+To opt into real-model integration, start an OpenAI-compatible server on 127.0.0.1:18851 with model alias revtest and no key, then run REV_MODEL=1 scripts/smoke. This sends only the bundled fixture context to that endpoint. The integration test has a timeout. Production sessions have no step cap. REV_SHOT can point to a PNG for a local screenshot of the test window.
+
+Packaging creates an ad-hoc signed app for local use. The output contains the engine, JVM and app dependencies. The image and its digest live in dist. Verify using shasum -a 256 -c dist/RevGuide-1.0.0-arm64.dmg.sha256.
