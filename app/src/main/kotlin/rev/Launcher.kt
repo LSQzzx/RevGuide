@@ -2,157 +2,251 @@ package rev
 
 import ghidra.*
 import ghidra.framework.*
-import java.util.concurrent.atomic.AtomicReference
 import java.io.File
+import java.util.concurrent.atomic.AtomicReference
 import javax.swing.*
 import kotlin.system.exitProcess
 
 class Launcher : GhidraLaunchable {
     override fun launch(layout: GhidraApplicationLayout, args: Array<String>) {
         try {
-            val uiError=AtomicReference<Throwable>()
-            if(args.firstOrNull()=="--smoke") {
-                Thread.setDefaultUncaughtExceptionHandler { _,ex->uiError.compareAndSet(null,ex);ex.printStackTrace() }
+            val uiError = AtomicReference<Throwable>()
+            if (args.firstOrNull() == "--smoke") {
+                Thread.setDefaultUncaughtExceptionHandler { _, ex ->
+                    uiError.compareAndSet(null, ex)
+                    ex.printStackTrace()
+                }
             }
             val home = File(System.getProperty("rev.home"))
-            Application.initializeApplication(layout, GhidraApplicationConfiguration().apply {setShowSplashScreen(false)})
+            Application.initializeApplication(
+                layout,
+                GhidraApplicationConfiguration().apply { setShowSplashScreen(false) },
+            )
             ghidra.base.help.GhidraHelpService.install()
-            val host = Host.edt { Host(File(home,"project")) }
-            val shell=Host.edt{Shell(host,home)}
+            val host = Host.edt { Host(File(home, "project")) }
+            val shell = Host.edt { Shell(host, home) }
             Host.edt {
                 host.onClose = Runnable { shell.desk.shutdown() }
                 shell.mount()
             }
-            if (args.firstOrNull()=="--smoke") {
-                val src=File(args[1])
-                val desk=shell.desk
-                check(Keys.access(Profile(uid(),Profile.defaults)).isEmpty())
+            if (args.firstOrNull() == "--smoke") {
+                if (args.getOrNull(1) == "--resume") {
+                    val desk = shell.desk
+                    val original = desk.branches.single { it.id == shell.prefs["current"] }
+                    desk.select(original)
+                    check(desk.bridge.functions("check_demo_header").isNotEmpty())
+                    check(desk.bridge.p.dataTypeManager.getDataType("/RevGuide/DemoHeader") != null)
+                    check(desk.ctrl.steps.size > 3)
+                    desk.history.seek(0)
+                    check(desk.bridge.p.dataTypeManager.getDataType("/RevGuide/DemoHeader") == null)
+                    desk.select(original)
+                    check(desk.bridge.p.dataTypeManager.getDataType("/RevGuide/DemoHeader") != null)
+                    uiError.get()?.let { throw it }
+                    println("RESTART OK")
+                    Host.edt { host.onClose.run() }
+                    return
+                }
+                val src = File(args[1])
+                val desk = shell.desk
+                check(Keys.access(Profile(uid(), Profile.defaults)).isEmpty())
                 desk.add(src)
-                val original=desk.current!!
-                if(System.getenv("REV_FORMATS")!=null) {
-                    listOf(".so",".elf",".exe").forEach {
-                        desk.add(File(src.path+it))
+                val original = desk.current!!
+                if (System.getenv("REV_FORMATS") != null) {
+                    listOf(".so", ".elf", ".exe").forEach {
+                        desk.add(File(src.path + it))
                         check(desk.bridge.functions("inspect_header").isNotEmpty())
                     }
                     desk.select(original)
-                    check(desk.branches.size==4)
+                    check(desk.branches.size == 4)
                 }
-                val f=host.active.functionManager.getFunctions(true).iterator().asSequence().first { "inspect_header" in it.name }
+                val f =
+                    host.active.functionManager.getFunctions(true).iterator().asSequence().first {
+                        "inspect_header" in it.name
+                    }
                 println(host.decompile(f))
                 desk.bridge.focus(f.entryPoint.toString())
-                check(desk.bridge.read("listing",f.entryPoint.toString()).isNotBlank())
+                check(desk.bridge.read("listing", f.entryPoint.toString()).isNotBlank())
                 check(shell.location.contains(f.entryPoint.toString()))
-                if(System.getenv("REV_MODEL")!=null) {
-                    val ctrl=desk.ctrl
-                    ctrl.profile=Profile("test",Profile.defaults+mapOf("url" to "http://127.0.0.1:18851/v1","model" to "revtest","context" to "4096","output" to "512"))
-                    ctrl.goal="Read decompile at ${f.entryPoint}, then finish with a brief description of what it checks."
+                if (System.getenv("REV_MODEL") != null) {
+                    val ctrl = desk.ctrl
+                    ctrl.profile =
+                        Profile(
+                            "test",
+                            Profile.defaults +
+                                mapOf(
+                                    "url" to "http://127.0.0.1:18851/v1",
+                                    "model" to "revtest",
+                                    "context" to "4096",
+                                    "output" to "512",
+                                ),
+                        )
+                    ctrl.goal =
+                        "Read decompile at ${f.entryPoint}, then finish with a brief description of what it checks."
                     kotlinx.coroutines.runBlocking {
-                        kotlinx.coroutines.withTimeout(240000){
-                            OpenModel(ctrl.profile,"",false).use{ctrl.run(it)}
+                        kotlinx.coroutines.withTimeout(240000) {
+                            OpenModel(ctrl.profile, "", false).use { ctrl.run(it) }
                         }
                     }
-                    println("MODEL "+ctrl.steps.map{it.d.op+" "+it.d.assessment})
-                    check(ctrl.steps.any{it.d.op=="decompile" && it.result.contains("return")} && ctrl.state=="finish")
+                    println("MODEL " + ctrl.steps.map { it.d.op + " " + it.d.assessment })
+                    check(
+                        ctrl.steps.any { it.d.op == "decompile" && it.result.contains("return") } &&
+                            ctrl.state == "finish" &&
+                            ctrl.steps.last().d.assessment.contains("DEMO", true)
+                    )
                 }
-                val address=f.entryPoint
-                check(desk.bridge.read("decompile",address.toString()).contains("DEMO"))
-                if(System.getenv("REV_PIPELINE")!=null){
-                    val c=desk.ctrl
-                    c.goal="Review the file header"
-                    val actions=listOf("decompile","comment","finish").iterator()
-                    val test=Model{
-                        val op=actions.next()
-                        Decision(obj("""{"op":"$op","address":"$address","objective":"Read header","hypothesis":"Header check","state":"supported","evidence":[${if(op=="decompile")1 else c.steps.size}],"payload":"{\"text\":\"Review\",\"scope\":\"function\"}"}"""))
+                val address = f.entryPoint
+                check(desk.bridge.read("decompile", address.toString()).contains("DEMO"))
+                if (System.getenv("REV_PIPELINE") != null) {
+                    val c = desk.ctrl
+                    c.goal = "Review the file header"
+                    val actions = listOf("decompile", "comment", "finish").iterator()
+                    val test = Model {
+                        val op = actions.next()
+                        Decision(
+                            obj(
+                                """{"op":"$op","address":"$address","objective":"Read header","hypothesis":"Header check","state":"supported","evidence":[${if(op=="decompile")1 else c.steps.size}],"payload":"{\"text\":\"Review\",\"scope\":\"function\"}"}"""
+                            )
+                        )
                     }
-                    kotlinx.coroutines.runBlocking{c.run(test)}
-                    check(c.state=="finish" && c.steps.last().snapshot.isNotEmpty())
-                    check(f.comment=="Review")
-                    check(evidenceGraph(c.steps,"supported").edgeSet().isNotEmpty())
+                    kotlinx.coroutines.runBlocking { c.run(test) }
+                    check(c.state == "finish" && c.steps.last().snapshot.isNotEmpty())
+                    check(f.comment == "Review")
+                    check(evidenceGraph(c.steps, "supported").edgeSet().isNotEmpty())
                     check(shell.markdown(c.steps).contains("[#1](#step-1)"))
                     println("PIPELINE OK")
                 }
-                if(System.getenv("REV_EDITS")!=null){
-                    val bridge=desk.bridge
-                    fun edit(op:String,json:String)=bridge.write(Decision(kotlinx.serialization.json.buildJsonObject {
-                        put("op",kotlinx.serialization.json.JsonPrimitive(op))
-                        put("address",kotlinx.serialization.json.JsonPrimitive(address.toString()))
-                        put("payload",kotlinx.serialization.json.JsonPrimitive(json))
-                    }),bridge.p.modificationNumber)
-                    edit("structure","""{"name":"DemoHeader","size":12,"fields":[{"name":"magic","type":"char[4]","offset":0},{"name":"version","type":"u16","offset":4},{"name":"flags","type":"u16","offset":6},{"name":"size","type":"u32","offset":8}]}""")
-                    val struct=bridge.p.dataTypeManager.getDataType("/RevGuide/DemoHeader") as ghidra.program.model.data.Structure
-                    check(struct.length==12 && struct.definedComponents.map{it.offset}==listOf(0,4,6,8))
-                    edit("signature","""{"params":[{"name":"header","type":"DemoHeader*"}],"returns":"int"}""")
+                if (System.getenv("REV_EDITS") != null) {
+                    val bridge = desk.bridge
+                    fun edit(op: String, json: String) =
+                        bridge.write(
+                            Decision(
+                                kotlinx.serialization.json.buildJsonObject {
+                                    put("op", kotlinx.serialization.json.JsonPrimitive(op))
+                                    put(
+                                        "address",
+                                        kotlinx.serialization.json.JsonPrimitive(address.toString()),
+                                    )
+                                    put("payload", kotlinx.serialization.json.JsonPrimitive(json))
+                                }
+                            ),
+                            bridge.p.modificationNumber,
+                        )
+                    edit(
+                        "structure",
+                        """{"name":"DemoHeader","size":12,"fields":[{"name":"magic","type":"char[4]","offset":0},{"name":"version","type":"u16","offset":4},{"name":"flags","type":"u16","offset":6},{"name":"size","type":"u32","offset":8}]}""",
+                    )
+                    val struct =
+                        bridge.p.dataTypeManager.getDataType("/RevGuide/DemoHeader")
+                            as ghidra.program.model.data.Structure
+                    check(
+                        struct.length == 12 &&
+                            struct.definedComponents.map { it.offset } == listOf(0, 4, 6, 8)
+                    )
+                    edit(
+                        "signature",
+                        """{"params":[{"name":"header","type":"DemoHeader*"}],"returns":"int"}""",
+                    )
                     check(host.decompile(f).contains("DemoHeader"))
-                    edit("rename","""{"name":"check_demo_header"}""")
-                    edit("comment","""{"text":"Header check"}""")
-                    check(runCatching{edit("comment","""{"text":"Conflict"}""")}.isFailure)
-                    check(f.name=="check_demo_header")
-                    println("EDITS OK "+host.decompile(f))
+                    edit("rename", """{"name":"check_demo_header"}""")
+                    edit("comment", """{"text":"Header check"}""")
+                    check(runCatching { edit("comment", """{"text":"Conflict"}""") }.isFailure)
+                    check(f.name == "check_demo_header")
+                    println("EDITS OK " + host.decompile(f))
                 }
                 Thread.sleep(750)
                 Host.edt {
                     check(host.browser.isShowing)
-                    val menu=host.frame.jMenuBar.getMenu(0)
-                    menu.isPopupMenuVisible=true
+                    val menu = host.frame.jMenuBar.getMenu(0)
+                    menu.isPopupMenuVisible = true
                     check(menu.isPopupMenuVisible)
-                    menu.isPopupMenuVisible=false
-                    val listing=host.tool.getComponentProvider("Listing")
+                    menu.isPopupMenuVisible = false
+                    val listing = host.tool.getComponentProvider("Listing")
                     listing.requestFocus()
                     check(listing.isVisible)
                 }
                 Host.edt {
                     pages.forEach { shell.goto(it) }
                     shell.goto("browser")
-                    check(host.browser.isShowing && shell.left.dividerLocation>0)
-                    println("PANELS "+listOf(shell.left.leftComponent.size,shell.right.rightComponent.size,shell.bottom.bottomComponent.size))
-                    check(shell.right.rightComponent.width>200 && shell.bottom.bottomComponent.height>75)
+                    check(host.browser.isShowing && shell.left.dividerLocation > 0)
+                    println(
+                        "PANELS " +
+                            listOf(
+                                shell.left.leftComponent.size,
+                                shell.right.rightComponent.size,
+                                shell.bottom.bottomComponent.size,
+                            )
+                    )
+                    check(
+                        shell.right.rightComponent.width > 200 &&
+                            shell.bottom.bottomComponent.height > 75
+                    )
                 }
                 Thread.sleep(800)
                 System.getenv("REV_SHOT")?.let {
-                    val image=java.awt.Robot().createScreenCapture(host.frame.bounds)
-                    javax.imageio.ImageIO.write(image,"png",File(it))
+                    val image = java.awt.Robot().createScreenCapture(host.frame.bounds)
+                    javax.imageio.ImageIO.write(image, "png", File(it))
                 }
-                if(System.getenv("REV_EDITS")!=null){
-                    val h=desk.history
+                if (System.getenv("REV_EDITS") != null) {
+                    val h = desk.history
                     h.manual(true)
-                    check(desk.ctrl.steps.size>=2)
+                    check(desk.ctrl.steps.size >= 2)
                     h.seek(0)
-                    check(!host.active.canSave() && host.active.dataTypeManager.getDataType("/RevGuide/DemoHeader")==null)
+                    check(
+                        !host.active.canSave() &&
+                            host.active.dataTypeManager.getDataType("/RevGuide/DemoHeader") == null
+                    )
                     h.fork("alternative")
-                    check(desk.current!!.id!=original.id && host.active.canSave())
-                    check(host.active.functionManager.getFunctionAt(address).name!="check_demo_header")
+                    check(desk.current!!.id != original.id && host.active.canSave())
+                    check(
+                        host.active.functionManager.getFunctionAt(address).name !=
+                            "check_demo_header"
+                    )
                     desk.select(original)
-                    check(host.active.functionManager.getFunctionAt(address).name=="check_demo_header")
-                    val alternative=desk.branches.single{it.name=="alternative"}
-                    h.rename(alternative,"test2")
-                    h.delete(desk.branches.single{it.name=="test2"})
-                    check(desk.branches.none{it.id==alternative.id})
+                    check(
+                        host.active.functionManager.getFunctionAt(address).name ==
+                            "check_demo_header"
+                    )
+                    val alternative = desk.branches.single { it.name == "alternative" }
+                    h.rename(alternative, "test2")
+                    h.delete(desk.branches.single { it.name == "test2" })
+                    check(desk.branches.none { it.id == alternative.id })
                     println("BRANCH OK")
                 }
                 check(desk.bridge.neighbors(address.toString()).vertexSet().isNotEmpty())
                 check(shell.markdown(desk.ctrl.steps).contains("id=\"step-1\""))
-                for(id in listOf("graph","report","settings","sessions","browser")){
+                for (id in listOf("graph", "report", "settings", "sessions", "browser")) {
                     Host.edt { shell.goto(id) }
                     Thread.sleep(300)
                 }
-                val snap=File(home,"test.gzf")
+                val snap = File(home, "test.gzf")
                 host.pack(snap)
-                val copy=host.restore(snap,"copy"+System.nanoTime())
-                host.open(copy,true)
-                check(host.active.functionManager.getFunctionAt(address)!=null)
-                check(host.frame.jMenuBar.menuCount>1)
+                val copy = host.restore(snap, "copy" + System.nanoTime())
+                host.open(copy, true)
+                check(host.active.functionManager.getFunctionAt(address) != null)
+                check(host.frame.jMenuBar.menuCount > 1)
                 Thread.sleep(2000)
-                uiError.get()?.let{throw it}
+                uiError.get()?.let { throw it }
                 println("SMOKE OK")
-                Host.edt { shell.save();host.shutdown() }
+                Host.edt {
+                    shell.save()
+                    host.shutdown()
+                }
                 desk.store.close()
                 exitProcess(0)
             } else {
-                val desk=shell.desk
-                java.awt.Desktop.getDesktop().setQuitHandler{_,response->response.cancelQuit();Host.edt{desk.shutdown()}}
+                val desk = shell.desk
+                java.awt.Desktop.getDesktop().setQuitHandler { _, response ->
+                    response.cancelQuit()
+                    Host.edt { desk.shutdown() }
+                }
                 desk.timer.start()
-                (desk.branches.find{it.id==shell.prefs["current"]}?:desk.branches.firstOrNull())?.let{desk.work{desk.select(it)}}
+                (desk.branches.find { it.id == shell.prefs["current"] }
+                        ?: desk.branches.firstOrNull())
+                    ?.let { desk.work { desk.select(it) } }
             }
-        } catch(t:Throwable) {t.printStackTrace(); exitProcess(1)}
+        } catch (t: Throwable) {
+            t.printStackTrace()
+            exitProcess(1)
+        }
     }
 }

@@ -17,3 +17,5 @@
 - M7 · v0.8.0 — feat(insights): explore call and evidence graphs and export linked reports. Exercised graph construction on imported Program, opened live pages and checked report anchors.
 
 - M8 · v0.9.0 — feat(desktop): harden long sessions, review changes and test full workflow. Full check passed with local ARM64 decompiler build, all four formats, model adapter tests, controller, graph, edits and branch lifecycle.
+
+- M9 · v1.0.0 — Packaged an ad-hoc signed arm64 application, verified normal startup and tested the mounted read-only DMG. Both the clean Java environment and restart checks passed. See VALIDATION.md.

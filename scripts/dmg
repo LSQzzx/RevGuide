@@ -1,0 +1,13 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+disk=dist/RevGuide-1.0.0-arm64.dmg
+stage=$(mktemp -d "$PWD/build/installer.XXXXXX")
+mkdir "$stage/volume"
+ditto dist/RevGuide.app "$stage/volume/RevGuide.app"
+ln -s /Applications "$stage/volume/Applications"
+cp README.md "$stage/volume/"
+hdiutil create -volname RevGuide -fs HFS+ -format UDZO -srcfolder "$stage/volume" "$stage/RevGuide.dmg"
+hdiutil verify "$stage/RevGuide.dmg"
+mv "$stage/RevGuide.dmg" "$disk"
+shasum -a 256 "$disk" > "$disk.sha256"

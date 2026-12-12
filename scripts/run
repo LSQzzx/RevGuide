@@ -4,9 +4,6 @@ cd "$(dirname "$0")/.."
 export JAVA_HOME=$(/usr/libexec/java_home -v 21)
 u=.deps/ghidra_12.1.2_PUBLIC/Ghidra/Framework/Utility/lib/Utility.jar
 if [[ ${SKIP_BUILD:-} != 1 ]]; then
- ./gradlew :app:stage
- mkdir -p build/boot
- "$JAVA_HOME/bin/javac" -cp "$u" -d build/boot scripts/Boot.java
- "$JAVA_HOME/bin/jar" cf build/boot.jar -C build/boot .
+ scripts/build
 fi
 exec "$JAVA_HOME/bin/java" -Xshare:off -Xmx4g -Djava.system.class.loader=ghidra.GhidraClassLoader -Dapple.laf.useScreenMenuBar=false -Dsun.java2d.opengl=false -Djavax.xml.accessExternalDTD= -Djavax.xml.accessExternalSchema= -Djavax.xml.accessExternalStylesheet= --enable-native-access=ALL-UNNAMED -cp "build/boot.jar:$u" Boot "$@"
