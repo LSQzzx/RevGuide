@@ -38,6 +38,7 @@ class Shell(val host:Host,val home:File) {
     var status by mutableStateOf("")
     var sample by mutableStateOf("")
     var location by mutableStateOf("")
+    val desk=Desk(this)
     val cards=JPanel(CardLayout())
     val frame=host.frame
     fun t(id:String)=labels[id]?.get(if(zh) 2 else 1) ?: id
@@ -140,7 +141,11 @@ class Shell(val host:Host,val home:File) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(10.dp,18.dp)){
             Text(t("workspace"),Modifier.padding(10.dp),fontWeight=FontWeight.Bold,fontSize=14.sp)
             item("＋  "+t("import"),color=accent){importSample()}
-            if(sample.isNotEmpty()) item("▾  $sample"){goto("overview")}
+            desk.branches.distinctBy{it.sample}.forEach { b->
+                item((if(b.sample==desk.current?.sample)"▾  " else "▸  ")+b.file,color=if(b.sample==desk.current?.sample)accent else fg){
+                    if(b.sample==desk.current?.sample)goto("overview") else desk.work{desk.select(b)}
+                }
+            }
             pages.take(5).forEach { id->item(t(id),page==id){goto(id)} }
             Spacer(Modifier.height(22.dp))
             Text(t("hyp"),Modifier.padding(10.dp),fontWeight=FontWeight.Bold,fontSize=14.sp)
@@ -170,6 +175,20 @@ class Shell(val host:Host,val home:File) {
             Text(t(page),fontSize=23.sp,fontWeight=FontWeight.Bold)
             when(page){
                 "settings"->settings()
+                "overview","search"->{
+                    if(page=="overview")card(sample,desk.info.ifBlank{t("open")})
+                    if(sample.isNotEmpty()){
+                        var q by remember{mutableStateOf("")}
+                        OutlinedTextField(q,{q=it},label={Text(t("address"))},modifier=Modifier.fillMaxWidth())
+                        TextButton({desk.work{
+                            desk.results=desk.bridge.functions(q)
+                            if(desk.results.isEmpty() && q.isNotBlank()){
+                                desk.bridge.focus(q);Host.edt{goto("browser")}
+                            }
+                        }}){Text(t("search"))}
+                        desk.results.forEach{row->item(row){desk.work{desk.bridge.focus(row.substringBefore(" "));Host.edt{goto("browser")}}}}
+                    }
+                }
                 else->Text(if(sample.isBlank())t("open") else t("noData"))
             }
         }
@@ -192,14 +211,7 @@ class Shell(val host:Host,val home:File) {
     fun importSample(){
         val picker=JFileChooser()
         if(picker.showOpenDialog(frame)==JFileChooser.APPROVE_OPTION){
-            Thread {
-                runCatching {
-                    status=t("import")+"…"
-                    host.open(host.importFile(picker.selectedFile,"run"+System.nanoTime()),false)
-                    sample=picker.selectedFile.name
-                    status=""
-                }.onFailure{ status=it.message.orEmpty() }
-            }.start()
+            desk.work { desk.add(picker.selectedFile) }
         }
     }
 }
