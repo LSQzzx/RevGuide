@@ -1,0 +1,36 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+export JAVA_HOME=$(/usr/libexec/java_home -v 21)
+scripts/build
+stage=build/mac
+app="$stage/RevGuide.app"
+mkdir -p "$stage/input" dist
+if [[ -d "$app" ]]; then mv "$app" "$stage/old-$(date +%s).app"; fi
+mkdir -p build/RevGuide.iconset
+xcrun swift scripts/icon.swift build/RevGuide.iconset
+iconutil -c icns build/RevGuide.iconset -o build/RevGuide.icns
+cp build/boot.jar "$stage/input"
+"$JAVA_HOME/bin/jpackage" --type app-image --icon build/RevGuide.icns --dest "$stage" --name RevGuide --app-version 1.0.0 \
+ --mac-package-identifier org.revguide.desktop --input "$stage/input" --main-jar boot.jar --main-class Boot \
+ --add-modules ALL-MODULE-PATH --java-options '-Xshare:off' --java-options '-Xmx4g' \
+ --java-options '-Djava.system.class.loader=ghidra.GhidraClassLoader' \
+ --java-options '-Dapple.laf.useScreenMenuBar=false' --java-options '-Dsun.java2d.opengl=false' \
+ --java-options '-Djavax.xml.accessExternalDTD=' --java-options '-Djavax.xml.accessExternalSchema=' \
+ --java-options '-Djavax.xml.accessExternalStylesheet=' --java-options '--enable-native-access=ALL-UNNAMED'
+data="$app/Contents/app"
+cp -Rp build/lib "$data/lib"
+mkdir -p "$data/engine"
+for part in Ghidra GPL LICENSE licenses support docs; do
+  cp -Rp ".deps/ghidra_12.1.2_PUBLIC/$part" "$data/engine/"
+done
+sed -i '' '/^app.classpath=.*boot.jar/a\
+app.classpath=$APPDIR/engine/Ghidra/Framework/Utility/lib/Utility.jar
+' "$data/RevGuide.cfg"
+grep -q Utility.jar "$data/RevGuide.cfg"
+cp scripts/native "$data/"
+if [[ -f docs/THIRD_PARTY.md ]]; then cp docs/THIRD_PARTY.md "$data/"; fi
+codesign --force --sign - "$app"
+codesign --verify --strict "$app"
+if [[ -d dist/RevGuide.app ]]; then mv dist/RevGuide.app "$stage/previous-$(date +%s).app"; fi
+mv "$app" dist/
