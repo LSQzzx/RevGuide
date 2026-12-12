@@ -33,6 +33,22 @@ class Launcher : GhidraLaunchable {
                 shell.mount()
             }
             if (args.firstOrNull() == "--smoke") {
+                Host.edt {
+                    check(
+                        ghidra.framework.preferences.Preferences.getProperty(
+                            "SHOW_TIPS",
+                            "true",
+                            true,
+                        ) == "false"
+                    )
+                    check(
+                        java.awt.Window.getWindows().filterIsInstance<java.awt.Dialog>().none {
+                            it.isShowing && it.title == "Tip of the Day"
+                        }
+                    )
+                    check(host.tool.globalActions.any { it.name == "Show Ghidra Tips" })
+                    println("TIPS OK")
+                }
                 if (args.getOrNull(1) == "--resume") {
                     val desk = shell.desk
                     val original = desk.branches.single { it.id == shell.prefs["current"] }
@@ -58,6 +74,7 @@ class Launcher : GhidraLaunchable {
                 capture("Home")
                 if (System.getenv("REV_KEYS") != null) {
                     // Focus handoff is asynchronous when another application owns the desktop.
+                    var stable = 0
                     val deadline = System.nanoTime() + 6_000_000_000L
                     while (System.nanoTime() < deadline) {
                         val ready =
@@ -74,10 +91,10 @@ class Launcher : GhidraLaunchable {
                                     false
                                 }
                             }
-                        if (ready) break
+                        stable = if (ready) stable + 1 else 0
+                        if (stable >= 4) break
                         Thread.sleep(150)
                     }
-                    Thread.sleep(150)
                     Host.edt {
                         val keyboard =
                             java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager()

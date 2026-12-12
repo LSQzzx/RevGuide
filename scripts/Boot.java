@@ -8,6 +8,8 @@ public class Boot {
             home=java.nio.file.Files.createTempDirectory("revguide-smoke-").toString();
         }
         System.setProperty("rev.home", home);
+        // TipOfTheDayPlugin consults JVM properties before reading saved Ghidra preferences.
+        System.setProperty("SHOW_TIPS", "false");
         System.setProperty("apple.awt.application.name", "RevGuide");
         for (var key : new String[]{"settings","cache","temp"}) {
             var dir = new File(home,key);
