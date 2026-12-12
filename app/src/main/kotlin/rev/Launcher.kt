@@ -22,8 +22,15 @@ class Launcher : GhidraLaunchable {
             ShellFocus.installKeys()
             Application.initializeApplication(layout, RevGuideConfiguration())
             ghidra.base.help.GhidraHelpService.install()
-            val host = Host.edt { Host(File(home, "project")) }
-            val shell = Host.edt { Shell(host, home) }
+            val prefs = java.util.Properties()
+            val config = File(home, "ui.properties")
+            if (config.exists()) config.inputStream().use { prefs.load(it) }
+            val host =
+                Host.edt {
+                    NativeTheme.apply(prefs.getProperty("theme", "light") == "dark")
+                    Host(File(home, "project"))
+                }
+            val shell = Host.edt { Shell(host, home, prefs) }
             Host.edt {
                 host.onClose = Runnable { shell.desk.shutdown() }
                 ShellFocus.allowPanels(host)
@@ -50,6 +57,8 @@ class Launcher : GhidraLaunchable {
                 }
                 if (args.getOrNull(1) == "--resume") {
                     val desk = shell.desk
+                    check(shell.dark && generic.theme.ThemeManager.getInstance().isDarkTheme)
+                    println("THEME RESTART OK")
                     val original = desk.branches.single { it.id == shell.prefs["current"] }
                     desk.select(original)
                     check(desk.bridge.functions("check_demo_header").isNotEmpty())
@@ -308,6 +317,43 @@ class Launcher : GhidraLaunchable {
                     val image = java.awt.Robot().createScreenCapture(host.frame.bounds)
                     javax.imageio.ImageIO.write(image, "png", File(it))
                 }
+                val originalColor = desk.bridge.evidenceColor.rgb
+                val currentProgram = host.active
+                val currentAddress = shell.location
+                val panelWidths =
+                    Host.edt {
+                        listOf(
+                            shell.left.dividerLocation,
+                            shell.right.dividerLocation,
+                            shell.bottom.dividerLocation,
+                        )
+                    }
+                Host.edt {
+                    shell.checkNativeTheme(false)
+                    shell.changeTheme(true)
+                }
+                Thread.sleep(450)
+                Host.edt {
+                    check(host.active === currentProgram && currentAddress == shell.location)
+                    check(desk.bridge.evidenceColor.rgb != originalColor)
+                    check(
+                        panelWidths ==
+                            listOf(
+                                shell.left.dividerLocation,
+                                shell.right.dividerLocation,
+                                shell.bottom.dividerLocation,
+                            )
+                    )
+                    shell.checkNativeTheme(true)
+                    shell.goto("settings")
+                    shell.changeTheme(false)
+                    shell.goto("browser")
+                    check(!generic.theme.ThemeManager.getInstance().isDarkTheme)
+                    check(desk.bridge.evidenceColor.rgb == originalColor)
+                }
+                Thread.sleep(450)
+                Host.edt { shell.checkNativeTheme(false) }
+                println("THEME OK")
                 if (System.getenv("REV_EDITS") != null) {
                     val h = desk.history
                     h.manual(true)
@@ -367,16 +413,30 @@ class Launcher : GhidraLaunchable {
                         shell.toggle(id)
                         shell.toggle(id)
                     }
-                    shell.dark = true
+                    shell.changeTheme(true)
                     shell.zh = false
                     host.frame.setSize(1000, 690)
                 }
                 capture("Compact")
+                // macOS dispatches the resize after setSize returns. Wait for the new split layout.
+                val deadline = System.nanoTime() + 3_000_000_000L
+                while (System.nanoTime() < deadline) {
+                    val ready =
+                        Host.edt {
+                            shell.left.width <= 1000 &&
+                                shell.right.rightComponent.width >= 265 &&
+                                shell.bottom.bottomComponent.height >= 80
+                        }
+                    if (ready) break
+                    Thread.sleep(60)
+                }
                 Host.edt {
                     check(
                         shell.right.rightComponent.width >= 265 &&
                             shell.bottom.bottomComponent.height >= 80
-                    )
+                    ) {
+                        "After resize: ${shell.right.rightComponent.size}, ${shell.bottom.bottomComponent.size}"
+                    }
                     shell.toggle("left")
                     shell.toggle("right")
                     shell.toggle("bottom")
@@ -392,7 +452,7 @@ class Launcher : GhidraLaunchable {
                     shell.toggle("left")
                     shell.toggle("right")
                     shell.toggle("bottom")
-                    shell.dark = false
+                    shell.changeTheme(false)
                     shell.zh = true
                     host.frame.size = originalSize
                     shell.goto("browser")
@@ -409,7 +469,7 @@ class Launcher : GhidraLaunchable {
                 Host.edt { Brand.verify(host.frame) }
                 println("SMOKE OK")
                 Host.edt {
-                    shell.save()
+                    shell.changeTheme(true)
                     host.shutdown()
                 }
                 desk.store.close()

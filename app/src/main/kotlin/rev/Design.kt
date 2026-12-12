@@ -190,7 +190,6 @@ fun Shell.mark(size: Int = 32) {
 
 @Composable
 fun Shell.navigation() {
-    LaunchedEffect(dark) { host.browser.repaint() }
     Column(Modifier.fillMaxSize().background(nav).padding(horizontal = 10.dp)) {
         Row(
             Modifier.height(48.dp).fillMaxWidth(),
@@ -263,10 +262,7 @@ fun Shell.navigation() {
             Box(Modifier.weight(1f)) {
                 navItem("settings", t("settings"), page == "settings", "⌘,") { goto("settings") }
             }
-            tool("theme", t(if (dark) "light" else "dark")) {
-                dark = !dark
-                save()
-            }
+            tool("theme", t(if (dark) "light" else "dark")) { changeTheme(!dark) }
         }
     }
 }
