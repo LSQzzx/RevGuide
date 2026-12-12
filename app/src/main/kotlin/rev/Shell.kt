@@ -34,12 +34,31 @@ val labels =
         .map { it.split('|') }
         .associateBy { it.first() }
 
-class Shell(val host: Host, val home: File) {
+class Shell(val host: Host, val home: File, val prefs: Properties) {
     val config = File(home, "ui.properties")
-    val prefs = Properties().apply { if (config.exists()) config.inputStream().use { load(it) } }
     var zh by mutableStateOf(prefs.getProperty("lang", Locale.getDefault().language) == "zh")
     var aiZh by mutableStateOf(prefs.getProperty("agent", "zh") == "zh")
     var dark by mutableStateOf(prefs.getProperty("theme", "light") == "dark")
+        private set
+
+    fun changeTheme(night: Boolean) {
+        check(SwingUtilities.isEventDispatchThread())
+        // A look-and-feel switch installs new Swing UIs, including on our custom splitters.
+        // Avoid persisting their transient sizes while the native component tree is updated.
+        layingOut = true
+        try {
+            NativeTheme.apply(night)
+            dark = night
+            for (split in listOf(left, right, bottom)) styleDivider(split)
+        } finally {
+            layingOut = false
+            arrange()
+            host.browser.revalidate()
+            host.browser.repaint()
+        }
+        save()
+    }
+
     var page by mutableStateOf("browser")
     var status by mutableStateOf("")
     var sample by mutableStateOf("")
@@ -166,6 +185,29 @@ class Shell(val host: Host, val home: File) {
     lateinit var right: JSplitPane
     lateinit var bottom: JSplitPane
 
+    private fun styleDivider(split: JSplitPane) {
+        val id = split.name
+        val vertical = split.orientation == JSplitPane.VERTICAL_SPLIT
+        with(split) {
+            setUI(
+                object : BasicSplitPaneUI() {
+                    override fun createDefaultDivider() =
+                        object : javax.swing.plaf.basic.BasicSplitPaneDivider(this) {
+                            override fun paint(g: java.awt.Graphics) {
+                                g.color = java.awt.Color((if (id == "left") nav else bg).toArgb())
+                                g.fillRect(0, 0, width, height)
+                                g.color = java.awt.Color(line.toArgb())
+                                if (vertical) g.drawLine(0, 2, width, 2)
+                                else g.drawLine(2, 0, 2, height)
+                            }
+                        }
+                }
+            )
+            border = null
+            (ui as BasicSplitPaneUI).divider.border = null
+        }
+    }
+
     private fun split(
         id: String,
         a: JComponent,
@@ -181,23 +223,7 @@ class Shell(val host: Host, val home: File) {
             )
             .apply {
                 name = id
-                setUI(
-                    object : BasicSplitPaneUI() {
-                        override fun createDefaultDivider() =
-                            object : javax.swing.plaf.basic.BasicSplitPaneDivider(this) {
-                                override fun paint(g: java.awt.Graphics) {
-                                    g.color =
-                                        java.awt.Color((if (id == "left") nav else bg).toArgb())
-                                    g.fillRect(0, 0, width, height)
-                                    g.color = java.awt.Color(line.toArgb())
-                                    if (vertical) g.drawLine(0, 2, width, 2)
-                                    else g.drawLine(2, 0, 2, height)
-                                }
-                            }
-                    }
-                )
-                border = null
-                (ui as BasicSplitPaneUI).divider.border = null
+                styleDivider(this)
                 dividerSize = 5
                 isContinuousLayout = true
                 resizeWeight = if (id == "left") 0.0 else 1.0
@@ -461,12 +487,11 @@ class Shell(val host: Host, val home: File) {
                                         ),
                                         radius = 7,
                                     ) {
-                                        when (i) {
-                                            0 -> zh = v
-                                            1 -> aiZh = v
-                                            else -> dark = v
+                                        if (i == 2) changeTheme(v)
+                                        else {
+                                            if (i == 0) zh = v else aiZh = v
+                                            save()
                                         }
-                                        save()
                                     }
                                     .padding(13.dp, 5.dp),
                                 fontSize = 13.sp,

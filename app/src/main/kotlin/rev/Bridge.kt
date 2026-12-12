@@ -1,12 +1,12 @@
 package rev
 
+import generic.theme.GColor
 import ghidra.app.decompiler.DecompilerHighlightService
 import ghidra.app.events.ProgramLocationPluginEvent
 import ghidra.app.services.*
 import ghidra.program.model.address.Address
 import ghidra.program.model.listing.*
 import ghidra.program.model.listing.Function
-import java.awt.Color
 
 class Bridge(val host: Host, onLocation: (String) -> Unit) {
     val p: Program
@@ -32,13 +32,16 @@ class Bridge(val host: Host, onLocation: (String) -> Unit) {
             .also { require(current.memory.contains(it)) { "Outside program: $s" } }
     }
 
+    // GColor stays bound to the active native palette for already installed markers.
+    val evidenceColor = GColor("color.bg.highlight.listing.diff")
+
     fun focus(s: String) {
         val target = address(s)
         val program = p
         Host.edt {
             val tool = host.tool
             check(tool.getService(GoToService::class.java).goTo(target))
-            val color = Color(250, 224, 154)
+            val color = evidenceColor
             tool.getService(MarkerService::class.java)?.let { m ->
                 val marker =
                     m.getMarkerSet("RevGuide", program)
