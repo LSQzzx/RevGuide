@@ -5,7 +5,7 @@ export JAVA_HOME=$(/usr/libexec/java_home -v 21)
 scripts/fixtures
 ./gradlew test
 scripts/build
-export REV_FORMATS=1 REV_PIPELINE=1 REV_EDITS=1 SKIP_BUILD=1
+export REV_FORMATS=1 REV_PIPELINE=1 REV_EDITS=1 REV_KEYS=1 SKIP_BUILD=1
 export JAVA_TOOL_OPTIONS="-Drev.home=$(mktemp -d /tmp/revguide.XXXXXX)"
 scripts/run --smoke "$PWD/build/demo" | tee build/check.log
 grep -q 'SMOKE OK' build/check.log

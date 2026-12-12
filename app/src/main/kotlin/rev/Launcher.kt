@@ -2,6 +2,7 @@ package rev
 
 import ghidra.*
 import ghidra.framework.*
+import java.awt.event.KeyEvent
 import java.io.File
 import java.util.concurrent.atomic.AtomicReference
 import javax.swing.*
@@ -18,6 +19,7 @@ class Launcher : GhidraLaunchable {
                 }
             }
             val home = File(System.getProperty("rev.home"))
+            ShellFocus.installKeys()
             Application.initializeApplication(
                 layout,
                 GhidraApplicationConfiguration().apply { setShowSplashScreen(false) },
@@ -27,6 +29,7 @@ class Launcher : GhidraLaunchable {
             val shell = Host.edt { Shell(host, home) }
             Host.edt {
                 host.onClose = Runnable { shell.desk.shutdown() }
+                ShellFocus.allowPanels(host)
                 shell.mount()
             }
             if (args.firstOrNull() == "--smoke") {
@@ -53,6 +56,41 @@ class Launcher : GhidraLaunchable {
                     javax.imageio.ImageIO.write(image, "png", File(folder, "$page.png"))
                 }
                 capture("Home")
+                if (System.getenv("REV_KEYS") != null) {
+                    Thread.sleep(450)
+                    Host.edt { shell.cards.getComponent(1).requestFocusInWindow() }
+                    Thread.sleep(400)
+                    Host.edt {
+                        val keyboard =
+                            java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager()
+                        val target = requireNotNull(keyboard.focusOwner)
+                        check(javax.swing.SwingUtilities.isDescendingFrom(target, shell.cards))
+                        for (ch in "gi1") {
+                            val code = KeyEvent.getExtendedKeyCodeForChar(ch.code)
+                            for (id in
+                                listOf(
+                                    KeyEvent.KEY_PRESSED,
+                                    KeyEvent.KEY_TYPED,
+                                    KeyEvent.KEY_RELEASED,
+                                )) {
+                                keyboard.dispatchEvent(
+                                    KeyEvent(
+                                        target,
+                                        id,
+                                        System.currentTimeMillis(),
+                                        0,
+                                        if (id == KeyEvent.KEY_TYPED) KeyEvent.VK_UNDEFINED
+                                        else code,
+                                        ch,
+                                    )
+                                )
+                            }
+                        }
+                    }
+                    Thread.sleep(250)
+                    check(shell.draft == "gi1") { "Editor lost focus or keystrokes" }
+                    println("KEYS OK")
+                }
                 Host.edt {
                     check(
                         shell.page == "home" &&

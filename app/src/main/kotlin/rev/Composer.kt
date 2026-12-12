@@ -87,6 +87,10 @@ fun Shell.header() {
 @Composable
 fun Shell.landing() {
     val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        withFrameNanos {}
+        focus.requestFocus()
+    }
     Box(Modifier.fillMaxSize().padding(28.dp), contentAlignment = Alignment.Center) {
         Column(
             Modifier.widthIn(max = 660.dp)

@@ -116,6 +116,10 @@ class Shell(val host: Host, val home: File) {
         (cards.layout as CardLayout).show(cards, if (id == "browser") "browser" else "page")
         arrange()
         if (id == "browser") host.tool.getComponentProvider("Listing")?.requestFocus()
+        if (id == "home")
+            SwingUtilities.invokeLater {
+                if (page == "home") cards.getComponent(1).requestFocusInWindow()
+            }
     }
 
     fun compose(block: @Composable () -> Unit) =
@@ -295,10 +299,19 @@ class Shell(val host: Host, val home: File) {
             }
         }
         frame.minimumSize = Dimension(980, 660)
+        frame.addWindowFocusListener(
+            object : java.awt.event.WindowAdapter() {
+                override fun windowGainedFocus(e: java.awt.event.WindowEvent) {
+                    frame.removeWindowFocusListener(this)
+                    SwingUtilities.invokeLater { if (page == "home") view.requestFocusInWindow() }
+                }
+            }
+        )
         host.show()
         if (desk.branches.isEmpty()) goto("home")
         SwingUtilities.invokeLater {
             frame.validate()
+            if (page == "home") view.requestFocusInWindow()
             mounted = true
             arrange()
             frame.addComponentListener(
