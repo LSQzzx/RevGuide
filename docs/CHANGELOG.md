@@ -19,3 +19,5 @@
 - v0.9.0 · feat(desktop): harden long sessions, review changes and test full workflow
 
 - v1.0.0 · Standalone macOS arm64 app, bundled engine and Java runtime, local helper builds, native icon, cold restart checks, DMG and SHA-256 digest.
+
+- v1.1.0 · One sample sidebar, a drag-and-drop landing page with local drafts, compact agent composer, model selector, collapsible results and timeline, light and dark themes, and native file dialogs.
