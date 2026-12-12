@@ -28,3 +28,5 @@
 - v1.2.0 · Smart provider limits, pricing, optional temperature, three exponential retries, offline token budgeting, paged evidence retrieval, and session usage including cache hits. RevGuide now supplies the Dock, window, home and status icons at runtime.
 
 - v1.2.1 · Apply the saved day or night appearance before CodeBrowser opens, and switch native Ghidra colors and evidence highlights from either desktop theme control.
+
+- v1.3.0 · Guided analysis, linked decompiler and listing highlights, session-specific navigation, historical explanations, evidence graph and function graph redesign.
