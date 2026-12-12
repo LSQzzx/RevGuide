@@ -508,17 +508,25 @@ class Shell(val host: Host, val home: File) {
                 .padding(28.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            if (status.isNotBlank() && !analyzing) Text(status, color = warn)
+            if (status.isNotBlank() && !analyzing && page != "settings") Text(status, color = warn)
             when (page) {
                 "sessions" -> {
                     branches()
                     val ctrl = desk.ctrl
-                    Text(
-                        ctrl.profile["model"] +
-                            "  ·  " +
-                            ctrl.steps.sumOf { it.d.input + it.d.output } +
-                            " tokens  ·  USD %.4f".format(ctrl.steps.sumOf { it.cost })
+                    val usage = ctrl.usage
+                    val total =
+                        if (usage.missing == 0) "USD %.6f".format(usage.usd)
+                        else if (usage.usd > 0) "USD %.6f · ".format(usage.usd) + t("partialCost")
+                        else t("unpriced")
+                    card(
+                        t("usage"),
+                        "${t("inputTokens")} ${usage.input}  ·  ${t("cachedTokens")} ${usage.cached}  ·  ${t("outputTokens")} ${usage.output}\n${t("estimate")} $total",
                     )
+                    if (ctrl.promptLimit > 0)
+                        Text(
+                            t("budget") + "  ${ctrl.promptSize} / ${ctrl.promptLimit}",
+                            color = quiet,
+                        )
                     TextButton({ if (!desk.busy) ctrl.resume(Session("", "", "ready")) }) {
                         Text("＋ " + t("new"))
                     }

@@ -328,6 +328,26 @@ class Launcher : GhidraLaunchable {
                 }
                 check(desk.bridge.neighbors(address.toString()).vertexSet().isNotEmpty())
                 check(shell.markdown(desk.ctrl.steps).contains("id=\"step-1\""))
+                System.getenv("REV_CATALOG_BASE")?.let { endpoint ->
+                    check(java.net.URI(endpoint).host == "127.0.0.1")
+                    val selected =
+                        Profile(
+                            "default",
+                            Profile.defaults +
+                                mapOf(
+                                    "url" to endpoint,
+                                    "model" to System.getenv("REV_CATALOG_MODEL"),
+                                ),
+                        )
+                    val resolved = kotlinx.coroutines.runBlocking { Catalog.refresh(selected, "") }
+                    resolved.validate()
+                    check(resolved.caps != null)
+                    desk.ctrl.rememberProfile(resolved)
+                    check(Profile.from(shell.prefs) == resolved)
+                    println(
+                        "DISCOVERY OK window=${resolved.context} output=${resolved.output} prices=${resolved.inputPrice}/${resolved.outputPrice}"
+                    )
+                }
                 for (id in listOf("graph", "report", "settings", "sessions", "browser")) {
                     Host.edt { shell.goto(id) }
                     Thread.sleep(300)
@@ -392,6 +412,7 @@ class Launcher : GhidraLaunchable {
                     Host.edt { desk.shutdown() }
                 }
                 desk.timer.start()
+                desk.ctrl.discover(startup = true)
                 (desk.branches.find { it.id == shell.prefs["current"] }
                         ?: desk.branches.firstOrNull())
                     ?.let { desk.work { desk.select(it) } }

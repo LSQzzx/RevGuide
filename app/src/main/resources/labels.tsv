@@ -44,7 +44,7 @@ temperature|Temperature|温度
 context|Context tokens|上下文容量
 output|Response tokens|单次响应长度
 timeout|Timeout (s)|请求超时（秒）
-retry|Retries|网络重试次数
+retry|Retries|请求重试次数
 costIn|Input USD / 1M tokens|每百万输入 Token 美元单价
 costOut|Output USD / 1M tokens|每百万输出 Token 美元单价
 key|API key · blank keeps existing key|API 密钥 · 留空保留原值
@@ -124,3 +124,26 @@ program|Program details|程序信息
 navigate|Navigate|定位地址
 recall|Recall evidence|检索证据
 data|Data|读取数据
+smart|Smart configuration|智能配置
+resetAuto|Restore automatic values|恢复自动值
+lookup|Refresh model info|刷新模型信息
+catalog|From provider|服务商元数据
+fallback|No matching metadata. Using estimates.|未匹配到模型信息，使用预估值。
+cachedMeta|Could not refresh. Using last known model info.|刷新失败，沿用上次模型信息。
+tools|Tool calls|工具调用
+reasoning|Reasoning|推理
+yes|Supported|支持
+no|Unsupported|不支持
+unknown|Unknown|未知
+defaultTemp|Provider default|跟随模型
+autoInfo|Blank fields follow recommendations. Numbers override individual settings.|留空跟随推荐值，填写数字可单独覆盖。费用按美元 / 百万 Token 估算。
+inputTokens|Input|输入
+outputTokens|Output|输出
+cachedTokens|Cache hits|缓存命中
+estimate|Estimated cost|预估费用
+unpriced|Unknown cost|费用未知
+partialCost|Partially priced|部分用量缺少报价
+budget|Estimated evidence tokens / budget|证据 Token 估算 / 预算
+limits|Provider limits|服务商上限
+localEstimate|Offline BPE estimate. Provider counts can differ.|按本地 BPE 分词估算，实际用量以服务商为准。
+auto|Auto|自动
