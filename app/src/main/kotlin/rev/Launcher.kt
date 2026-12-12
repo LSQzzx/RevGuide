@@ -50,6 +50,24 @@ class Launcher : GhidraLaunchable {
                     check(ctrl.steps.any{it.d.op=="decompile" && it.result.contains("return")} && ctrl.state=="finish")
                 }
                 val address=f.entryPoint
+                if(System.getenv("REV_EDITS")!=null){
+                    val bridge=desk.bridge
+                    fun edit(op:String,json:String)=bridge.write(Decision(kotlinx.serialization.json.buildJsonObject {
+                        put("op",kotlinx.serialization.json.JsonPrimitive(op))
+                        put("address",kotlinx.serialization.json.JsonPrimitive(address.toString()))
+                        put("payload",kotlinx.serialization.json.JsonPrimitive(json))
+                    }),bridge.p.modificationNumber)
+                    edit("structure","""{"name":"DemoHeader","size":12,"fields":[{"name":"magic","type":"char[4]","offset":0},{"name":"version","type":"u16","offset":4},{"name":"flags","type":"u16","offset":6},{"name":"size","type":"u32","offset":8}]}""")
+                    val struct=bridge.p.dataTypeManager.getDataType("/RevGuide/DemoHeader") as ghidra.program.model.data.Structure
+                    check(struct.length==12 && struct.definedComponents.map{it.offset}==listOf(0,4,6,8))
+                    edit("signature","""{"params":[{"name":"header","type":"DemoHeader*"}],"returns":"int"}""")
+                    check(host.decompile(f).contains("DemoHeader"))
+                    edit("rename","""{"name":"check_demo_header"}""")
+                    edit("comment","""{"text":"Header check"}""")
+                    check(runCatching{edit("comment","""{"text":"Conflict"}""")}.isFailure)
+                    check(f.name=="check_demo_header")
+                    println("EDITS OK "+host.decompile(f))
+                }
                 Thread.sleep(750)
                 Host.edt {
                     check(host.browser.isShowing)
