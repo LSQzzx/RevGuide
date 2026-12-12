@@ -24,3 +24,5 @@
 
 - v1.1.1 · Recover malformed or missing tool calls with bounded retries, accept legacy structured replies, report truncation explicitly, and return raw bytes for untyped data. Existing projects need no migration.
 - Embedded Ghidra no longer opens Tip of the Day at startup. Manual access is available under Help.
+
+- v1.2.0 · Smart provider limits, pricing, optional temperature, three exponential retries, offline token budgeting, paged evidence retrieval, and session usage including cache hits. RevGuide now supplies the Dock, window, home and status icons at runtime.
