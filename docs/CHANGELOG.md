@@ -11,3 +11,5 @@
 - v0.5.0 · feat(bridge): validate annotated signatures and structures in program transactions
 
 - v0.6.0 · feat(memory): persist task state and compact searchable evidence
+
+- v0.7.0 · feat(history): snapshot database edits and fork immutable playback

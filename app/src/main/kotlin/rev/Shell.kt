@@ -97,7 +97,7 @@ class Shell(val host:Host,val home:File) {
                     Text(t(page),fontWeight=FontWeight.Medium)
                     Spacer(Modifier.weight(1f))
                     Text(this@Shell.location,color=accent,fontSize=13.sp)
-                    Text("   ● "+t("live"),color=green,fontSize=14.sp)
+                    Text("   ● "+t(if(desk.history.live)"live" else "history"),color=if(desk.history.live)green else gold,fontSize=14.sp)
                     IconButton({right.dividerLocation=if(right.width-right.dividerLocation<30)right.width-325 else right.width}){Icon(Icons.Default.Person,t("agent"))}
                 }
             }.apply{preferredSize=Dimension(480,44)},BorderLayout.NORTH)
@@ -184,6 +184,7 @@ class Shell(val host:Host,val home:File) {
             Text(t(page),fontSize=23.sp,fontWeight=FontWeight.Bold)
             when(page){
                 "sessions"->{
+                    branches()
                     val ctrl=desk.ctrl
                     Text(ctrl.profile["model"]+"  ·  "+ctrl.steps.sumOf{it.d.input+it.d.output}+" tokens  ·  USD %.4f".format(ctrl.steps.sumOf{it.cost}))
                     TextButton({if(!desk.busy)ctrl.resume(Session("","","ready"))}){Text("＋ "+t("new"))}
@@ -209,12 +210,6 @@ class Shell(val host:Host,val home:File) {
                 }
                 else->Text(if(sample.isBlank())t("open") else t("noData"))
             }
-        }
-    }
-    @Composable fun timeline(){
-        Column(Modifier.fillMaxSize().background(panel).padding(16.dp,10.dp)){
-            Text(t("timeline"),fontSize=13.sp,color=muted)
-            Slider(0f,{},enabled=false)
         }
     }
     fun importSample(){

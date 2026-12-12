@@ -18,7 +18,13 @@ class Desk(val ui:Shell) {
     var info by mutableStateOf("")
     var results by mutableStateOf(listOf<String>())
     val ctrl=Control(this)
+    val history=History(this)
     var closing=false
+    var timer=javax.swing.Timer(1300){
+        val active=host.active
+        if(!busy && history.live && active!=null && !active.isClosed && (active.isChanged || history.revision!=active.modificationNumber))
+            work{history.manual()}
+    }
     fun work(block:suspend ()->Unit){
         if(busy || closing)return
         busy=true
@@ -40,6 +46,7 @@ class Desk(val ui:Shell) {
         select(b)
     }
     fun select(b:Branch) {
+        history.manual()
         saveProgram()
         val domain=requireNotNull(host.project.projectData.getFile(b.path))
         host.open(domain,false)
@@ -53,6 +60,7 @@ class Desk(val ui:Shell) {
         results=bridge.functions()
         val addr=results.firstOrNull{it.substringAfter("  ").contains("main")}?:results.firstOrNull()
         addr?.let{bridge.focus(it.substringBefore(" "))}
+        history.loaded()
         Host.edt { ui.goto("browser");ui.save() }
         if(ui.status!=ui.t("recovered"))ui.status=""
     }
@@ -62,6 +70,7 @@ class Desk(val ui:Shell) {
         closing=true
         scope.launch{
             try {
+                history.manual()
                 saveProgram()
                 Host.edt{ui.save();host.shutdown()}
                 store.close()

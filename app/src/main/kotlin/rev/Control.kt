@@ -52,7 +52,7 @@ class Control(val desk:Desk) {
         steps.clear();goal="";input="";state="ready"
     }
     fun start(single:Boolean=false){
-        if(desk.busy || running || desk.current==null)return
+        if(!desk.history.live || desk.busy || running || desk.current==null)return
         if(profile["model"].isBlank()){ui.goto("settings");return}
         if(input.isNotBlank()){
             if(state in listOf("finish","stopped")){session="";goal=""}
@@ -79,14 +79,14 @@ class Control(val desk:Desk) {
         state="working"
         persist()
         var revision=desk.bridge.p.modificationNumber
-        engine.run(model,{revision=desk.bridge.p.modificationNumber;context()},single){raw->
+        engine.run(model,{desk.history.manual();revision=desk.bridge.p.modificationNumber;context()},single){raw->
             val refs=(raw.args["evidence"] as? JsonArray).orEmpty().map{it.jsonPrimitive.int}
             val valid=refs.filter{it in 1..steps.size}
             val d=raw.copy(args=JsonObject(raw.args+("evidence" to JsonArray(valid.map(::JsonPrimitive)))))
             if(d.op in writes)require(valid.isNotEmpty() && valid.size==refs.size){"Unknown evidence"}
             val result=try {
                 if(d.op in writes) store.exec("INSERT OR REPLACE INTO pending VALUES(?,?)",branch,d.args.toString())
-                if(d.at.isNotBlank()) {desk.bridge.focus(d.at)}
+                if(d.at.isNotBlank() && d.op !in listOf("finish","recall","program","strings","functions")) {desk.bridge.focus(d.at)}
                 when(d.op){
                     in writes->desk.bridge.write(d,revision).also{desk.saveProgram()}
                     "finish"->d.assessment
@@ -96,7 +96,9 @@ class Control(val desk:Desk) {
                 }
             } catch(e:Exception){"Error: "+e.message}
             val cost=(d.input*(profile["costIn"].toDoubleOrNull()?:0.0)+d.output*(profile["costOut"].toDoubleOrNull()?:0.0))/1e6
-            val step=Step(d,result,session=session,cost=cost)
+            val h=desk.history
+            val hash=if(d.op in writes || h.revision!=desk.bridge.p.modificationNumber)h.capture() else steps.last().snapshot
+            val step=Step(d,result,snapshot=hash,session=session,cost=cost)
             record(step)
             memory.observe(step)
             if(memory.repeats>=4){engine.paused=true;ui.status=ui.t("repeated")}
@@ -153,7 +155,7 @@ class Control(val desk:Desk) {
 
 @Composable fun Shell.controls(){
     val ctrl=desk.ctrl
-    val steps=ctrl.steps
+    val steps=ctrl.steps.take(desk.history.index+1)
     Column(Modifier.padding(15.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
         Text(t("agent"),fontWeight=androidx.compose.ui.text.font.FontWeight.Bold)
         Text("● "+t(ctrl.state)+"    "+ctrl.profile["model"],color=if(ctrl.running)green else accent,fontSize=13.sp)
@@ -177,7 +179,7 @@ class Control(val desk:Desk) {
         }
         OutlinedTextField(ctrl.input,{ctrl.input=it},Modifier.fillMaxWidth(),placeholder={Text(t("direct"))},maxLines=4)
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
-            if(ctrl.running){
+            if(!desk.history.live){TextButton({desk.work{desk.select(desk.current!!)}}){Text(t("back"))}}else if(ctrl.running){
                 TextButton({ctrl.engine.paused=true}){Text(t("pause"))}
                 TextButton({ctrl.engine.stopped=true}){Text(t("stop"))}
             }else{

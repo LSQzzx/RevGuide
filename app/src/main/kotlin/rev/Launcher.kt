@@ -91,6 +91,19 @@ class Launcher : GhidraLaunchable {
                     val image=java.awt.Robot().createScreenCapture(host.frame.bounds)
                     javax.imageio.ImageIO.write(image,"png",File(it))
                 }
+                if(System.getenv("REV_EDITS")!=null){
+                    val h=desk.history
+                    h.manual(true)
+                    check(desk.ctrl.steps.size>=2)
+                    h.seek(0)
+                    check(!host.active.canSave() && host.active.dataTypeManager.getDataType("/RevGuide/DemoHeader")==null)
+                    h.fork("alternative")
+                    check(desk.current!!.id!=original.id && host.active.canSave())
+                    check(host.active.functionManager.getFunctionAt(address).name!="check_demo_header")
+                    desk.select(original)
+                    check(host.active.functionManager.getFunctionAt(address).name=="check_demo_header")
+                    println("BRANCH OK")
+                }
                 val snap=File(home,"test.gzf")
                 host.pack(snap)
                 val copy=host.restore(snap,"copy"+System.nanoTime())
@@ -102,6 +115,7 @@ class Launcher : GhidraLaunchable {
                 Host.edt { host.onClose.run() }
             } else {
                 val desk=shell.desk
+                desk.timer.start()
                 desk.branches.find{it.id==shell.prefs["current"]}?.let{desk.work{desk.select(it)}}
             }
         } catch(t:Throwable) {t.printStackTrace(); exitProcess(1)}

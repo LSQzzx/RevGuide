@@ -11,3 +11,5 @@
 - M4 · v0.5.0 — feat(bridge): validate annotated signatures and structures in program transactions. Verified DemoHeader offsets, typed parameter, rename, comment conflict rollback and real re-decompilation.
 
 - M5 · v0.6.0 — feat(memory): persist task state and compact searchable evidence. Reopened 1010 SQLite steps, exact evidence recall and pause recovery passed. Local model re-test identified DEMO.
+
+- M6 · v0.7.0 — feat(history): snapshot database edits and fork immutable playback. Restored pre-edit immutable Program, forked writable branch without DemoHeader and re-opened edited original.
