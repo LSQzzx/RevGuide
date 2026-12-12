@@ -2,7 +2,7 @@ package rev
 
 import com.sun.jna.*
 import com.sun.jna.ptr.*
-import java.security.MessageDigest
+
 
 interface Security:Library {
     fun SecKeychainFindGenericPassword(chain:Pointer?,sn:Int,s:ByteArray,an:Int,a:ByteArray,n:IntByReference,data:PointerByReference,item:PointerByReference):Int

@@ -104,6 +104,8 @@ class History(val desk:Desk) {
             temp=file
         }
         cursor=i;preview=-1
+        desk.results=desk.bridge.functions()
+        desk.info=desk.bridge.describe()
         if(step.d.at.isNotBlank())runCatching{desk.bridge.focus(step.d.at)}
     }
     fun fork(name:String){
@@ -173,7 +175,7 @@ fun Shell.fork(){
             Text(desk.current?.name.orEmpty()+"   "+(index+1)+" / "+steps.size,color=accent,fontSize=13.sp)
         }
         if(steps.isNotEmpty()){
-            Slider(index.toFloat(),{h.preview=it.toInt()},enabled=!desk.busy,
+            Slider(index.toFloat(),{h.replay=false;h.preview=it.toInt().coerceAtMost(steps.lastIndex)},enabled=!desk.busy,
                 valueRange=0f..maxOf(1,steps.lastIndex).toFloat(),
                 onValueChangeFinished={val i=h.preview.coerceIn(0,steps.lastIndex);desk.work{h.seek(i)}},
                 modifier=Modifier.fillMaxWidth().height(30.dp),

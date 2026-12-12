@@ -1,0 +1,8 @@
+#!/bin/bash
+set -eu
+cd "$(dirname "$0")/.."
+export JAVA_HOME=$(/usr/libexec/java_home -v 21)
+scripts/fixtures
+./gradlew test :app:stage
+export REV_FORMATS=1 REV_PIPELINE=1 REV_EDITS=1
+scripts/smoke

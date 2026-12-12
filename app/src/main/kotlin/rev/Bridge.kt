@@ -51,6 +51,7 @@ class Bridge(val host:Host,onLocation:(String)->Unit) {
     fun functions(query:String="",offset:Int=0):List<String> = p.functionManager.getFunctions(true).iterator().asSequence()
         .map(::row).filter{it.contains(query,true)}.drop(offset).take(80).toList()
     fun read(op:String,at:String,query:String="",offset:Int=0):String {
+        require(at.isNotBlank() || op in listOf("functions","program","strings")){"Address required"}
         val q=p
         return when(op){
             "program"->describe()

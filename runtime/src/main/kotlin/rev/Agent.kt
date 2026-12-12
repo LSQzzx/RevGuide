@@ -22,6 +22,7 @@ data class Profile(val id:String,val fields:Map<String,String>){
         val u=URI(endpoint)
         require(!u.host.isNullOrBlank() && u.userInfo==null && u.query==null && u.fragment==null)
         require(u.scheme=="https" || (u.scheme=="http" && u.host in listOf("localhost","127.0.0.1","[::1]"))){"Use HTTPS or localhost"}
+        require(listOf("costIn","costOut").all { get(it).toDouble().let{price->price.isFinite() && price>=0} })
         require(get("model").isNotBlank() && get("provider").isNotBlank())
         require(get("timeout").toLong() in 1..3600 && get("retry").toInt() in 0..10)
         require(get("temperature").toDouble() in 0.0..2.0 && output>0)

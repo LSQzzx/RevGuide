@@ -2,7 +2,7 @@ package rev
 
 import ghidra.*
 import ghidra.framework.*
-import ghidra.app.services.GoToService
+import java.util.concurrent.atomic.AtomicReference
 import java.io.File
 import javax.swing.*
 import kotlin.system.exitProcess
@@ -10,6 +10,10 @@ import kotlin.system.exitProcess
 class Launcher : GhidraLaunchable {
     override fun launch(layout: GhidraApplicationLayout, args: Array<String>) {
         try {
+            val uiError=AtomicReference<Throwable>()
+            if(args.firstOrNull()=="--smoke") {
+                Thread.setDefaultUncaughtExceptionHandler { _,ex->uiError.compareAndSet(null,ex);ex.printStackTrace() }
+            }
             val home = File(System.getProperty("rev.home"))
             Application.initializeApplication(layout, GhidraApplicationConfiguration().apply {setShowSplashScreen(false)})
             ghidra.base.help.GhidraHelpService.install()
@@ -22,6 +26,7 @@ class Launcher : GhidraLaunchable {
             if (args.firstOrNull()=="--smoke") {
                 val src=File(args[1])
                 val desk=shell.desk
+                check(Keys.access(Profile(uid(),Profile.defaults)).isEmpty())
                 desk.add(src)
                 val original=desk.current!!
                 if(System.getenv("REV_FORMATS")!=null) {
@@ -50,6 +55,22 @@ class Launcher : GhidraLaunchable {
                     check(ctrl.steps.any{it.d.op=="decompile" && it.result.contains("return")} && ctrl.state=="finish")
                 }
                 val address=f.entryPoint
+                check(desk.bridge.read("decompile",address.toString()).contains("DEMO"))
+                if(System.getenv("REV_PIPELINE")!=null){
+                    val c=desk.ctrl
+                    c.goal="Review the file header"
+                    val actions=listOf("decompile","comment","finish").iterator()
+                    val test=Model{
+                        val op=actions.next()
+                        Decision(obj("""{"op":"$op","address":"$address","objective":"Read header","hypothesis":"Header check","state":"supported","evidence":[${if(op=="decompile")1 else c.steps.size}],"payload":"{\"text\":\"Review\",\"scope\":\"function\"}"}"""))
+                    }
+                    kotlinx.coroutines.runBlocking{c.run(test)}
+                    check(c.state=="finish" && c.steps.last().snapshot.isNotEmpty())
+                    check(f.comment=="Review")
+                    check(evidenceGraph(c.steps,"supported").edgeSet().isNotEmpty())
+                    check(shell.markdown(c.steps).contains("[#1](#step-1)"))
+                    println("PIPELINE OK")
+                }
                 if(System.getenv("REV_EDITS")!=null){
                     val bridge=desk.bridge
                     fun edit(op:String,json:String)=bridge.write(Decision(kotlinx.serialization.json.buildJsonObject {
@@ -102,6 +123,10 @@ class Launcher : GhidraLaunchable {
                     check(host.active.functionManager.getFunctionAt(address).name!="check_demo_header")
                     desk.select(original)
                     check(host.active.functionManager.getFunctionAt(address).name=="check_demo_header")
+                    val alternative=desk.branches.single{it.name=="alternative"}
+                    h.rename(alternative,"test2")
+                    h.delete(desk.branches.single{it.name=="test2"})
+                    check(desk.branches.none{it.id==alternative.id})
                     println("BRANCH OK")
                 }
                 check(desk.bridge.neighbors(address.toString()).vertexSet().isNotEmpty())
@@ -117,12 +142,16 @@ class Launcher : GhidraLaunchable {
                 check(host.active.functionManager.getFunctionAt(address)!=null)
                 check(host.frame.jMenuBar.menuCount>1)
                 Thread.sleep(2000)
+                uiError.get()?.let{throw it}
                 println("SMOKE OK")
-                Host.edt { host.onClose.run() }
+                Host.edt { shell.save();host.shutdown() }
+                desk.store.close()
+                exitProcess(0)
             } else {
                 val desk=shell.desk
+                java.awt.Desktop.getDesktop().setQuitHandler{_,response->response.cancelQuit();Host.edt{desk.shutdown()}}
                 desk.timer.start()
-                desk.branches.find{it.id==shell.prefs["current"]}?.let{desk.work{desk.select(it)}}
+                (desk.branches.find{it.id==shell.prefs["current"]}?:desk.branches.firstOrNull())?.let{desk.work{desk.select(it)}}
             }
         } catch(t:Throwable) {t.printStackTrace(); exitProcess(1)}
     }

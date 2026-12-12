@@ -15,3 +15,5 @@
 - v0.7.0 · feat(history): snapshot database edits and fork immutable playback
 
 - v0.8.0 · feat(insights): explore call and evidence graphs and export linked reports
+
+- v0.9.0 · feat(desktop): harden long sessions, review changes and test full workflow

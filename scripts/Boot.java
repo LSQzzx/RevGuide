@@ -4,6 +4,9 @@ public class Boot {
     public static void main(String[] args) throws Exception {
         var base = new File(Boot.class.getProtectionDomain().getCodeSource().getLocation().toURI()).getParentFile();
         String home = System.getProperty("rev.home", System.getProperty("user.home")+"/Library/Application Support/RevGuide");
+        if (args.length>0 && args[0].equals("--smoke") && System.getProperty("rev.home")==null) {
+            home=java.nio.file.Files.createTempDirectory("revguide-smoke-").toString();
+        }
         System.setProperty("rev.home", home);
         System.setProperty("apple.awt.application.name", "RevGuide");
         for (var key : new String[]{"settings","cache","temp"}) {

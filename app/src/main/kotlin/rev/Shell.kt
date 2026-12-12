@@ -46,11 +46,13 @@ class Shell(val host:Host,val home:File) {
     val panel get()=if(dark) Color(0xff222b37) else Color.White
     val fg get()=if(dark) Color(0xffd2dce9) else Color(0xff263448)
     val accent get()=if(dark) blue else Color(0xff216099)
-    fun save(){
+    @Synchronized fun save(){
         prefs["lang"]=if(zh)"zh" else "en"
         prefs["agent"]=if(aiZh)"zh" else "en"
         prefs["theme"]=if(dark)"dark" else "light"
-        config.outputStream().use{prefs.store(it,null)}
+        val temp=File.createTempFile("prefs",".tmp",home)
+        temp.outputStream().use{prefs.store(it,null)}
+        java.nio.file.Files.move(temp.toPath(),config.toPath(),java.nio.file.StandardCopyOption.ATOMIC_MOVE,java.nio.file.StandardCopyOption.REPLACE_EXISTING)
     }
     fun goto(id:String) {
         page=id
@@ -108,8 +110,13 @@ class Shell(val host:Host,val home:File) {
         left=split("left",compose { sidebar() },right,218)
         host.browser.add(compose { rail() }.apply{preferredSize=Dimension(54,430)},BorderLayout.WEST)
         host.browser.add(left)
+        frame.rootPane.registerKeyboardAction({ importSample() },KeyStroke.getKeyStroke("meta shift O"),JComponent.WHEN_IN_FOCUSED_WINDOW)
+        frame.rootPane.registerKeyboardAction({ goto("settings") },KeyStroke.getKeyStroke("meta COMMA"),JComponent.WHEN_IN_FOCUSED_WINDOW)
+        frame.rootPane.registerKeyboardAction({ if(desk.ctrl.running)desk.ctrl.interrupt(false) else desk.ctrl.start() },
+            KeyStroke.getKeyStroke("meta ENTER"),JComponent.WHEN_IN_FOCUSED_WINDOW)
         frame.minimumSize=Dimension(980,660)
         host.show()
+        if(desk.branches.isEmpty())goto("overview")
         SwingUtilities.invokeLater {
             frame.validate()
             listOf(left,right,bottom).forEach{split->
@@ -152,7 +159,7 @@ class Shell(val host:Host,val home:File) {
             item("＋  "+t("import"),color=accent){importSample()}
             desk.branches.distinctBy{it.sample}.forEach { b->
                 item((if(b.sample==desk.current?.sample)"▾  " else "▸  ")+b.file,color=if(b.sample==desk.current?.sample)accent else fg){
-                    if(b.sample==desk.current?.sample)goto("overview") else desk.work{desk.select(b)}
+                    if(b.sample==desk.current?.sample && host.active?.isClosed==false)goto("overview") else desk.work{desk.select(b)}
                 }
             }
             pages.take(5).forEach { id->item(t(id),page==id){goto(id)} }
@@ -183,6 +190,21 @@ class Shell(val host:Host,val home:File) {
         }
     }
     @Composable fun content(){
+        if(page=="overview" && sample.isBlank()){
+            Column(Modifier.fillMaxSize().padding(42.dp),verticalArrangement=Arrangement.Center){
+                Text("RevGuide",color=accent,fontWeight=FontWeight.Bold,fontSize=16.sp)
+                Text(t("welcome"),Modifier.padding(vertical=12.dp),fontWeight=FontWeight.Bold,fontSize=32.sp)
+                Text(t("intro"),color=muted,lineHeight=24.sp)
+                Spacer(Modifier.height(26.dp))
+                Row(verticalAlignment=Alignment.CenterVertically){
+                    Button({importSample()},enabled=!desk.busy){Text("＋ "+t("folder"))}
+                    TextButton({goto("settings")}){Text(t("connect")+" ↗")}
+                }
+                if(desk.busy)LinearProgressIndicator(Modifier.padding(top=16.dp))
+                Text("ARM64   ELF  /  SO  /  Mach-O      ·      x86-64   PE",Modifier.padding(top=28.dp),fontSize=13.sp,color=muted)
+            }
+            return
+        }
         if(page=="graph"){analysisGraph();return}
         if(page=="report"){report();return}
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
@@ -197,8 +219,17 @@ class Shell(val host:Host,val home:File) {
                         item(t(session.state)+"  ·  "+session.goal,ctrl.session==session.id){if(!desk.busy)ctrl.resume(session)}
                     }
                     if(ctrl.sessions.isEmpty()) Text(t("noData"))
+                    val conflicts=ctrl.steps.withIndex().filter{it.value.d.op in writes && it.value.result.startsWith("Error:")}
+                    if(conflicts.isNotEmpty())Text(t("review"))
+                    conflicts.forEach{(i,s)->item("#${i+1}  ${s.result}",color=gold){jump(i)}}
                 }
-                "settings"->{settings();providerSettings()}
+                "settings"->{
+                    settings()
+                    providerSettings()
+                    card(t("engine"),"Ghidra 12.1.2    ·    "+System.getProperty("os.arch"))
+                    card(t("storage"),home.path+"\n%.1f MB".format(desk.history.bytes/1048576.0))
+                    TextButton({java.awt.Desktop.getDesktop().open(home)}){Text(t("showFiles"))}
+                }
                 "overview","search"->{
                     if(page=="overview")card(sample,desk.info.ifBlank{t("open")})
                     if(sample.isNotEmpty()){
