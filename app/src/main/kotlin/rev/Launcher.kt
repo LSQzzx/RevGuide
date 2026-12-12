@@ -14,17 +14,29 @@ class Launcher : GhidraLaunchable {
             Application.initializeApplication(layout, GhidraApplicationConfiguration().apply {setShowSplashScreen(false)})
             ghidra.base.help.GhidraHelpService.install()
             val host = Host.edt { Host(File(home,"project")) }
-            val shell=Shell(host,home)
+            val shell=Host.edt{Shell(host,home)}
             Host.edt {
-                host.onClose = Runnable { shell.save(); host.shutdown(); exitProcess(0) }
+                host.onClose = Runnable { shell.desk.shutdown() }
                 shell.mount()
             }
             if (args.firstOrNull()=="--smoke") {
                 val src=File(args[1])
-                host.open(host.importFile(src,"run"+System.nanoTime()),false)
+                val desk=shell.desk
+                desk.add(src)
+                val original=desk.current!!
+                if(System.getenv("REV_FORMATS")!=null) {
+                    listOf(".so",".elf",".exe").forEach {
+                        desk.add(File(src.path+it))
+                        check(desk.bridge.functions("inspect_header").isNotEmpty())
+                    }
+                    desk.select(original)
+                    check(desk.branches.size==4)
+                }
                 val f=host.active.functionManager.getFunctions(true).iterator().asSequence().first { "inspect_header" in it.name }
                 println(host.decompile(f))
-                Host.edt { check(host.tool.getService(GoToService::class.java).goTo(f.entryPoint)) }
+                desk.bridge.focus(f.entryPoint.toString())
+                check(desk.bridge.read("listing",f.entryPoint.toString()).isNotBlank())
+                check(shell.location.contains(f.entryPoint.toString()))
                 val address=f.entryPoint
                 Thread.sleep(750)
                 Host.edt {
@@ -57,6 +69,9 @@ class Launcher : GhidraLaunchable {
                 Thread.sleep(2000)
                 println("SMOKE OK")
                 Host.edt { host.onClose.run() }
+            } else {
+                val desk=shell.desk
+                desk.branches.find{it.id==shell.prefs["current"]}?.let{desk.work{desk.select(it)}}
             }
         } catch(t:Throwable) {t.printStackTrace(); exitProcess(1)}
     }

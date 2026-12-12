@@ -34,3 +34,6 @@ pause|Pause|暂停
 stop|Stop|停止
 step|Step|单步
 branch|New branch|新建分支
+functions|Functions|函数
+address|Address or function name|地址或函数名
+working|Working…|处理中…
