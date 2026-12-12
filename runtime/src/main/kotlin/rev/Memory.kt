@@ -32,8 +32,12 @@ class Memory {
         for (i in steps.indices.reversed()) {
             if (remaining < 65) break
             val step = steps[i]
+            val result =
+                if (step.d.op == "data" && step.result.isBlank())
+                    "No data returned by an older version. Retry data with the explicit address."
+                else step.result.take(3500)
             val line =
-                "#${i+1} ${step.d.op} ${step.d.at} ${step.d.assessment.take(300)}\n${step.result.take(3500)}\n"
+                "#${i+1} ${step.d.op} ${step.d.at} ${step.d.assessment.take(300)}\n${result}\n"
                     .take(remaining)
             recent.addFirst(line)
             remaining -= line.length
