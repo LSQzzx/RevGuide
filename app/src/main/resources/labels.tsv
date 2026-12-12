@@ -57,3 +57,7 @@ paused|Paused|已暂停
 stopped|Stopped|已停止
 repeated|Repeated results. Change focus or resume.|连续操作没有新证据，请调整目标或继续。
 recovered|An interrupted edit needs review. Check the current program before resuming.|上次修改中断，请检查当前程序后再继续。
+manual|Manual edit|手工修改
+branches|Branches|分支
+rename|Rename|重命名
+delete|Delete branch|删除分支
