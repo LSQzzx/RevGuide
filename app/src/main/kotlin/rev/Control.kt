@@ -9,6 +9,9 @@ class Control(val desk: Desk) {
     val steps = mutableStateListOf<Step>()
     var goal by mutableStateOf("")
     var input by mutableStateOf("")
+    val visibleIndices by derivedStateOf {
+        sessionIndices(steps, session, sessions.map { it.id }.toSet())
+    }
     var running by mutableStateOf(false)
     var engine = Agent()
     @Volatile var job: Job? = null
@@ -73,11 +76,32 @@ class Control(val desk: Desk) {
         }
     }
 
+    fun chooseSession(s: Session) {
+        if (desk.busy || running) return
+        desk.work {
+            if (!desk.history.live) desk.select(requireNotNull(desk.current))
+            resume(s)
+            val last =
+                visibleIndices.lastOrNull {
+                    steps[it].session == s.id && steps[it].d.at.isNotEmpty()
+                }
+            if (last != null) runCatching { desk.bridge.focus(steps[last].offsetAddress) }
+            desk.guide.restore(desk.history.index, false)
+            Host.edt {
+                ui.showAgent()
+                ui.goto("browser")
+                ui.save()
+            }
+        }
+    }
+
     fun resume(s: Session) {
         usage = if (s.id.isBlank()) Usage() else store.usage(branch, s.id)
         promptSize = 0
         promptLimit = 0
+        desk.guide.clear()
         session = s.id
+        if (s.id.isNotEmpty()) ui.prefs["session.$branch"] = s.id
         goal = s.goal
         state = s.state
         input = ""
@@ -88,7 +112,9 @@ class Control(val desk: Desk) {
         reset()
         steps.addAll(store.history(branch))
         sessions = store.sessions(branch)
-        sessions.firstOrNull()?.let(::resume)
+        (sessions.find { it.id == ui.prefs["session.$branch"] } ?: sessions.firstOrNull())?.let(
+            ::resume
+        )
         if (
             store
                 .query("SELECT detail FROM pending WHERE branch=?", branch) { it.getString(1) }
@@ -101,6 +127,7 @@ class Control(val desk: Desk) {
 
     fun persist() {
         if (session.isNotEmpty()) {
+            ui.prefs["session.$branch"] = session
             store.session(branch, session, goal, state)
             sessions = store.sessions(branch)
         }
@@ -149,7 +176,11 @@ class Control(val desk: Desk) {
             ui.status = ui.t("direct")
             return
         }
-        if (state == "finish" || state == "stopped") session = ""
+        if (state == "finish" || state == "stopped") {
+            session = ""
+            memory = Memory()
+            desk.guide.clear()
+        }
         engine = Agent()
         desk.work {
             job = currentCoroutineContext()[Job]
@@ -160,7 +191,11 @@ class Control(val desk: Desk) {
                 val resolved = Catalog.refresh(profile, key)
                 resolved.validate()
                 rememberProfile(resolved)
-                Host.edt { ui.goto("browser") }
+                if (desk.guide.follow)
+                    Host.edt {
+                        ui.showAgent()
+                        ui.goto("browser")
+                    }
                 OpenModel(
                         resolved,
                         key,
@@ -172,7 +207,11 @@ class Control(val desk: Desk) {
                     }
                     .use { run(it, single) }
             } finally {
-                if (job?.isCancelled == true) ui.status = ""
+                if (job?.isCancelled == true) {
+                    ui.status = ""
+                    if (desk.guide.frame?.phase == "inspecting")
+                        desk.guide.restore(desk.history.index, false)
+                }
                 job = null
                 running = false
                 if (state == "working") state = if (engine.stopped) "stopped" else "paused"
@@ -181,7 +220,8 @@ class Control(val desk: Desk) {
         }
     }
 
-    fun context(limit: Int) = memory.prompt(goal, desk.info, ui.location, steps, limit)
+    fun context(limit: Int) =
+        memory.prompt(goal, desk.info, ui.location, steps, limit, visibleIndices.toSet())
 
     suspend fun run(model: Model, single: Boolean = false) {
         if (session.isBlank()) {
@@ -202,12 +242,22 @@ class Control(val desk: Desk) {
             single,
         ) { raw ->
             val refs = (raw.args["evidence"] as? JsonArray).orEmpty().map { it.jsonPrimitive.int }
-            val valid = refs.filter { it in 1..steps.size }
-            val d =
-                raw.copy(
-                    args =
-                        JsonObject(raw.args + ("evidence" to JsonArray(valid.map(::JsonPrimitive))))
-                )
+            val valid = refs.filter { it - 1 in visibleIndices }
+            val safeArgs = raw.args.toMutableMap()
+            for (key in listOf("spot", "symbol", "span")) safeArgs.remove(key)
+            safeArgs["evidence"] = JsonArray(valid.map(::JsonPrimitive))
+            if (
+                raw.args.str("reviewOf").toIntOrNull() != steps.size ||
+                    steps.size !in valid ||
+                    steps.lastOrNull()?.session != session ||
+                    steps.lastOrNull()?.failure != false ||
+                    steps.lastOrNull()?.result.isNullOrBlank()
+            ) {
+                safeArgs.remove("reviewOf")
+                safeArgs.remove("quote")
+                safeArgs.remove("finding")
+            }
+            val d = raw.copy(args = JsonObject(safeArgs))
             if (d.op in writes)
                 require(
                     valid.size == refs.size &&
@@ -228,6 +278,8 @@ class Control(val desk: Desk) {
                 ) {
                     "A write requires a verified code reference"
                 }
+            desk.guide.introduce(d)
+            currentCoroutineContext().ensureActive()
             val result =
                 try {
                     if (d.op in writes)
@@ -236,12 +288,6 @@ class Control(val desk: Desk) {
                             branch,
                             d.args.toString(),
                         )
-                    if (
-                        d.at.isNotBlank() &&
-                            d.op !in listOf("finish", "recall", "program", "strings", "functions")
-                    ) {
-                        desk.bridge.focus(d.at)
-                    }
                     when (d.op) {
                         in writes -> desk.bridge.write(d, revision).also { desk.saveProgram() }
                         "finish" -> d.assessment
@@ -253,6 +299,7 @@ class Control(val desk: Desk) {
                                 d.offset,
                                 d.args.str("source").toIntOrNull(),
                                 maxOf(128, promptLimit / 4),
+                                visibleIndices.toSet(),
                             )
                         "data" ->
                             desk.bridge.data(d.at, d.args.str("length").ifBlank { "16" }.toInt())
@@ -266,7 +313,14 @@ class Control(val desk: Desk) {
             val hash =
                 if (d.op in writes || h.revision != desk.bridge.p.modificationNumber) h.capture()
                 else steps.last().snapshot
-            val step = Step(d, result, snapshot = hash, session = session, cost = cost)
+            val step =
+                Step(
+                    desk.bridge.annotate(d, result),
+                    result,
+                    snapshot = hash,
+                    session = session,
+                    cost = cost,
+                )
             record(step)
             memory.observe(step)
             if (memory.repeats >= 4) {
@@ -281,6 +335,7 @@ class Control(val desk: Desk) {
                 state = "finish"
                 persist()
             }
+            desk.guide.completed(steps.lastIndex)
             result
         }
     }

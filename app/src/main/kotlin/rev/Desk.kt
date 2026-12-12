@@ -18,6 +18,7 @@ class Desk(val ui: Shell) {
     var info by mutableStateOf("")
     var results by mutableStateOf(listOf<String>())
     val ctrl = Control(this)
+    val guide = Guidance(this)
     val history = History(this)
     var closing = false
     var timer =
@@ -84,11 +85,14 @@ class Desk(val ui: Shell) {
         info = bridge.describe()
         results = bridge.functions()
         val addr =
-            ctrl.steps.lastOrNull { it.d.at.isNotBlank() }?.d?.at
+            ctrl.visibleIndices.asReversed().firstNotNullOfOrNull {
+                ctrl.steps[it].offsetAddress.takeIf(String::isNotBlank)
+            }
                 ?: results.firstOrNull { it.substringAfter("  ").contains("main") }
                 ?: results.firstOrNull()
         addr?.let { runCatching { bridge.focus(it.substringBefore(" ")) } }
         history.loaded()
+        guide.restore(history.index, false)
         Host.edt {
             ui.goto("browser")
             ui.save()

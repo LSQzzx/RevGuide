@@ -149,18 +149,21 @@ fun Shell.navItem(
     shortcut: String = "",
     action: () -> Unit,
 ) {
+    val workspace = icon in pages.take(5)
     Row(
-        hit(Modifier.fillMaxWidth().height(34.dp), active, action = action)
+        hit(Modifier.fillMaxWidth().height(34.dp), active && !workspace, action = action)
             .padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Glyph(icon, 17, fg)
+        val tint = if (active && workspace) accent else fg
+        Glyph(icon, 17, tint)
         Text(
             title,
             Modifier.weight(1f),
             fontSize = 14.sp,
-            fontWeight = if (active) FontWeight.Medium else FontWeight.Normal,
+            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+            color = tint,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -220,23 +223,19 @@ fun Shell.navigation() {
                 .asReversed()
                 .forEach { b ->
                     val active = b.sample == desk.current?.sample
-                    navItem("folder", b.file, active && page != "home") {
+                    navItem("folder", b.file) {
                         if (active && host.active?.isClosed == false) goto("browser")
                         else desk.work { desk.select(b) }
                     }
                     if (active) {
-                        desk.ctrl.sessions.take(6).forEach { s ->
+                        desk.ctrl.sessions.forEach { s ->
                             Text(
                                 s.goal.lineSequence().firstOrNull().orEmpty(),
                                 hit(
                                         Modifier.fillMaxWidth().padding(start = 25.dp),
-                                        s.id == desk.ctrl.session && page == "sessions",
+                                        s.id == desk.ctrl.session,
                                     ) {
-                                        if (!desk.busy) {
-                                            desk.ctrl.resume(s)
-                                            showAgent()
-                                            goto("browser")
-                                        }
+                                        desk.ctrl.chooseSession(s)
                                     }
                                     .padding(horizontal = 10.dp, vertical = 8.dp),
                                 color = if (s.id == desk.ctrl.session) fg else quiet,
@@ -247,7 +246,10 @@ fun Shell.navigation() {
                         }
                     }
                 }
-            val hypotheses = desk.ctrl.steps.take(desk.history.index + 1).hypotheses()
+            val hypotheses =
+                desk.ctrl.steps
+                    .take(desk.history.index + 1)
+                    .hypotheses(desk.ctrl.visibleIndices.toSet())
             if (hypotheses.isNotEmpty()) {
                 section(t("hyp"))
                 hypotheses.forEach { (title, v) ->

@@ -147,3 +147,63 @@ budget|Estimated evidence tokens / budget|证据 Token 估算 / 预算
 limits|Provider limits|服务商上限
 localEstimate|Offline BPE estimate. Provider counts can differ.|按本地 BPE 分词估算，实际用量以服务商为准。
 auto|Auto|自动
+guide|Walkthrough|步骤讲解
+follow|Follow|跟随
+detached|Free browse|自由浏览
+inspecting|Inspecting|正在查看
+reviewing|Interpreting|解读证据
+result|Result|查看结果
+aim|What are we checking?|这一步要弄清什么
+why|Why here?|为什么看这里
+lookFor|What to check|重点看哪里
+basedOn|Earlier evidence|已有线索
+prior|Working hypothesis|原先的判断
+actual|Observed in the program|程序实际返回
+finding|What it tells us|这条证据说明什么
+nextAim|What to check next|下一步验证
+failedOp|This operation failed|操作未成功
+emptyResult|No result was returned. This does not confirm the hypothesis.|这次没有返回结果，尚不能据此确认假设。
+awaitingReview|Waiting for the next evidence assessment…|正在结合这条证据分析…
+reviewLater|The next model turn can interpret this result.|继续分析后再解读这条证据。
+recenter|Show in Ghidra|定位到 Ghidra
+previousSteps|Recent steps|最近步骤
+sourceSteps|Open supporting steps|查看依据
+evidenceLabel|Evidence|证据
+planLabel|Question|待验证
+lineHint|Read the highlighted condition and compare the return paths.|看高亮条件成立和不成立时，返回路径有什么不同。
+listingHint|Check the highlighted instruction and the surrounding branch or call.|从高亮指令开始，留意相邻的分支和调用。
+dataHint|Read the highlighted bytes in address order. Check type and byte order before interpreting them.|按地址顺序读高亮字节，结合类型和字节序判断它是什么。
+symbolsHint|Start from the matching symbols. Their names are clues that need verification.|从匹配的符号开始，函数名只能作为待验证的线索。
+refHint|Check where the selected location is referenced.|看看哪些位置引用了这个地址。
+callsHint|Compare the callers with the functions called here.|对照谁调用了这里，以及这里又调用了谁。
+changeHint|Compare the before and after views to verify this annotation.|对照改动前后的代码，核实标注是否符合证据。
+summaryHint|Review the cited steps behind this conclusion.|点开下方的步骤编号，核对结论所引用的证据。
+origin|Analysis goal|本轮任务
+viewResult|Inspect the recorded output for this step.|查看这一步记录的工具结果。
+starting|Choosing the next check…|正在选择下一项检查…
+trajectory|Evidence map|证据关系
+function|Function|函数
+caller|Caller|调用方
+callee|Callee|被调用方
+annotation|Annotation|标注
+action|Action|操作
+current|Current function|当前函数
+external|External|外部函数
+recorded|Recorded|已记录
+cites|Cites|引用
+supports|Supports|支持
+informs|Informs|依据
+contradicts|Contradicts|反驳
+callLink|Calls|调用
+listView|List|列表
+canvasView|Canvas|画布
+locate|Locate|定位
+fit|Fit|适应
+resetGraph|Reset layout|重置布局
+zoomIn|Zoom in|放大
+zoomOut|Zoom out|缩小
+nodes|nodes|个节点
+edges|links|条连线
+graphHelp|Drag cards to arrange · Scroll to zoom · Click a card for details|拖动节点调整布局 · 滚轮缩放 · 点击卡片查看详情
+noLinks|No matching nodes|没有符合条件的节点
+openStep|Open step|查看这一步
