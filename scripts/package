@@ -11,7 +11,7 @@ mkdir -p build/RevGuide.iconset
 xcrun swift scripts/icon.swift build/RevGuide.iconset
 iconutil -c icns build/RevGuide.iconset -o build/RevGuide.icns
 cp build/boot.jar "$stage/input"
-"$JAVA_HOME/bin/jpackage" --type app-image --icon build/RevGuide.icns --dest "$stage" --name RevGuide --app-version 1.0.0 \
+"$JAVA_HOME/bin/jpackage" --type app-image --icon build/RevGuide.icns --dest "$stage" --name RevGuide --app-version 1.1.0 \
  --mac-package-identifier org.revguide.desktop --input "$stage/input" --main-jar boot.jar --main-class Boot \
  --add-modules ALL-MODULE-PATH --java-options '-Xshare:off' --java-options '-Xmx4g' \
  --java-options '-Djava.system.class.loader=ghidra.GhidraClassLoader' \

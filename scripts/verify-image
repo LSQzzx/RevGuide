@@ -1,10 +1,20 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-disk=dist/RevGuide-1.0.0-arm64.dmg
+disk=dist/RevGuide-1.1.0-arm64.dmg
 mount=$(mktemp -d /tmp/revguide-image.XXXXXX)
 hdiutil attach -readonly -nobrowse -mountpoint "$mount" "$disk"
-trap 'hdiutil detach "$mount"' EXIT
+eject_image() {
+  for attempt in 1 2 4 8 16 32; do
+    if diskutil eject "$mount"; then
+      rmdir "$mount"
+      return 0
+    fi
+    sleep "$attempt"
+  done
+  return 1
+}
+trap eject_image EXIT
 app="$mount/RevGuide.app"
 codesign --verify --strict "$app"
-env -u JAVA_HOME PATH=/usr/bin:/bin REV_FORMATS=1 REV_PIPELINE=1 REV_EDITS=1 "$app/Contents/MacOS/RevGuide" --smoke "$PWD/build/demo"
+env -u JAVA_HOME PATH=/usr/bin:/bin REV_FORMATS=1 REV_PIPELINE=1 REV_EDITS=1 REV_KEYS=1 "$app/Contents/MacOS/RevGuide" --smoke "$PWD/build/demo"

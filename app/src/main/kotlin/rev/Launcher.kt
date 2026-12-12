@@ -2,6 +2,7 @@ package rev
 
 import ghidra.*
 import ghidra.framework.*
+import java.awt.event.KeyEvent
 import java.io.File
 import java.util.concurrent.atomic.AtomicReference
 import javax.swing.*
@@ -18,6 +19,7 @@ class Launcher : GhidraLaunchable {
                 }
             }
             val home = File(System.getProperty("rev.home"))
+            ShellFocus.installKeys()
             Application.initializeApplication(
                 layout,
                 GhidraApplicationConfiguration().apply { setShowSplashScreen(false) },
@@ -27,6 +29,7 @@ class Launcher : GhidraLaunchable {
             val shell = Host.edt { Shell(host, home) }
             Host.edt {
                 host.onClose = Runnable { shell.desk.shutdown() }
+                ShellFocus.allowPanels(host)
                 shell.mount()
             }
             if (args.firstOrNull() == "--smoke") {
@@ -45,6 +48,60 @@ class Launcher : GhidraLaunchable {
                     println("RESTART OK")
                     Host.edt { host.onClose.run() }
                     return
+                }
+                fun capture(page: String) {
+                    val folder = System.getenv("REV_SHOT")?.let { File(it).parentFile } ?: return
+                    Thread.sleep(750)
+                    val image = java.awt.Robot().createScreenCapture(host.frame.bounds)
+                    javax.imageio.ImageIO.write(image, "png", File(folder, "$page.png"))
+                }
+                capture("Home")
+                if (System.getenv("REV_KEYS") != null) {
+                    Thread.sleep(450)
+                    Host.edt { shell.cards.getComponent(1).requestFocusInWindow() }
+                    Thread.sleep(400)
+                    Host.edt {
+                        val keyboard =
+                            java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager()
+                        val target = requireNotNull(keyboard.focusOwner)
+                        check(javax.swing.SwingUtilities.isDescendingFrom(target, shell.cards))
+                        for (ch in "gi1") {
+                            val code = KeyEvent.getExtendedKeyCodeForChar(ch.code)
+                            for (id in
+                                listOf(
+                                    KeyEvent.KEY_PRESSED,
+                                    KeyEvent.KEY_TYPED,
+                                    KeyEvent.KEY_RELEASED,
+                                )) {
+                                keyboard.dispatchEvent(
+                                    KeyEvent(
+                                        target,
+                                        id,
+                                        System.currentTimeMillis(),
+                                        0,
+                                        if (id == KeyEvent.KEY_TYPED) KeyEvent.VK_UNDEFINED
+                                        else code,
+                                        ch,
+                                    )
+                                )
+                            }
+                        }
+                    }
+                    Thread.sleep(250)
+                    check(shell.draft == "gi1") { "Editor lost focus or keystrokes" }
+                    println("KEYS OK")
+                }
+                Host.edt {
+                    check(
+                        shell.page == "home" &&
+                            !shell.right.rightComponent.isVisible &&
+                            !shell.bottom.bottomComponent.isVisible
+                    )
+                    shell.draft = "Review the file header"
+                    shell.goto("settings")
+                    shell.goto("home")
+                    check(shell.draft == "Review the file header")
+                    shell.draft = ""
                 }
                 val src = File(args[1])
                 val desk = shell.desk
@@ -217,7 +274,45 @@ class Launcher : GhidraLaunchable {
                 for (id in listOf("graph", "report", "settings", "sessions", "browser")) {
                     Host.edt { shell.goto(id) }
                     Thread.sleep(300)
+                    if (id == "settings") capture("Settings")
                 }
+                val originalSize = host.frame.size
+                Host.edt {
+                    for (id in listOf("left", "right", "bottom")) {
+                        shell.toggle(id)
+                        shell.toggle(id)
+                    }
+                    shell.dark = true
+                    shell.zh = false
+                    host.frame.setSize(1000, 690)
+                }
+                capture("Compact")
+                Host.edt {
+                    check(
+                        shell.right.rightComponent.width >= 265 &&
+                            shell.bottom.bottomComponent.height >= 80
+                    )
+                    shell.toggle("left")
+                    shell.toggle("right")
+                    shell.toggle("bottom")
+                    check(
+                        !shell.right.rightComponent.isVisible &&
+                            !shell.left.leftComponent.isVisible &&
+                            !shell.bottom.bottomComponent.isVisible
+                    )
+                    shell.goto("home")
+                }
+                capture("Night")
+                Host.edt {
+                    shell.toggle("left")
+                    shell.toggle("right")
+                    shell.toggle("bottom")
+                    shell.dark = false
+                    shell.zh = true
+                    host.frame.size = originalSize
+                    shell.goto("browser")
+                }
+                println("LAYOUT OK")
                 val snap = File(home, "test.gzf")
                 host.pack(snap)
                 val copy = host.restore(snap, "copy" + System.nanoTime())

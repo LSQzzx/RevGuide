@@ -12,3 +12,9 @@ The release was built and run on the same Apple Silicon Mac. No second physical 
 | Distribution | SHA-256 and hdiutil verify passed. Launched from the mounted image with JAVA_HOME absent and a system-only PATH. All four fixture formats and controller, edit, branch and GUI smoke checks passed. Normal app launch displayed the Chinese home screen with file selection and model settings. |
 
 Coverage is limited to small self-compiled fixtures and the listed workflows. Long model sessions still depend on provider availability, storage, and the quality of model output. Structure and branch tests use deterministic actions to isolate database behavior. Native plug-ins, large programs, Keychain write prompts and arbitrary model providers have not been exhaustively tested. Recovery stores journals and stable checkpoints. It cannot guarantee recovery of an unsaved native edit during a power loss.
+
+## v1.1.0 desktop
+
+The full scripts/check run passed, including cold restart, four sample formats, edit checks and branch isolation. A packaged run from the read-only 1.1.0 image passed the keyboard, pipeline, layout, edit, branch and smoke checks. The image digest was verified. A macOS diagnostic process held the temporary read-only mount after the app exited, so it was detached separately. The verification script now retries ejection.
+
+Reviewed the home screen, workspace, settings, an English 1000 × 690 dark workspace, and a collapsed dark home. Tested draft preservation and pane toggles. A JVM integration test verified that the focused Compose field receives G, I and a digit through the keyboard dispatcher. Native desktop automation could select a suggested prompt but did not confirm editing by keystroke. Physical keyboard and IME coverage remain manual.

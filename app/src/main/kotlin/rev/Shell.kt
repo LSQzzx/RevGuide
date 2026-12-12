@@ -4,12 +4,11 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.awt.ComposePanel
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import java.awt.BorderLayout
@@ -40,7 +39,7 @@ class Shell(val host: Host, val home: File) {
     val prefs = Properties().apply { if (config.exists()) config.inputStream().use { load(it) } }
     var zh by mutableStateOf(prefs.getProperty("lang", Locale.getDefault().language) == "zh")
     var aiZh by mutableStateOf(prefs.getProperty("agent", "zh") == "zh")
-    var dark by mutableStateOf(prefs.getProperty("theme", "dark") == "dark")
+    var dark by mutableStateOf(prefs.getProperty("theme", "light") == "dark")
     var page by mutableStateOf("browser")
     var status by mutableStateOf("")
     var sample by mutableStateOf("")
@@ -52,16 +51,16 @@ class Shell(val host: Host, val home: File) {
     fun t(id: String) = labels[id]?.get(if (zh) 2 else 1) ?: id
 
     val bg
-        get() = if (dark) Color(0xff1b2129) else Color(0xffeef2f7)
+        get() = if (dark) Color(0xff212121) else Color(0xffffffff)
 
     val panel
-        get() = if (dark) Color(0xff222b37) else Color.White
+        get() = if (dark) Color(0xff2b2b2b) else Color(0xfff7f7f7)
 
     val fg
-        get() = if (dark) Color(0xffd2dce9) else Color(0xff263448)
+        get() = if (dark) Color(0xffececec) else Color(0xff202020)
 
     val accent
-        get() = if (dark) blue else Color(0xff216099)
+        get() = if (dark) blue else Color(0xff2868b1)
 
     @Synchronized
     fun save() {
@@ -78,20 +77,85 @@ class Shell(val host: Host, val home: File) {
         )
     }
 
+    private var mounted = false
+    private var layingOut = false
+    var sideOpen by mutableStateOf(prefs["show.left"] != "false")
+    var agentOpen by mutableStateOf(prefs["show.right"] != "false")
+    var timeOpen by mutableStateOf(prefs["show.bottom"] != "false")
+    val analyzing
+        get() = sample.isNotBlank() && page !in listOf("home", "settings")
+
+    var previous = "home"
+    var draft by mutableStateOf("")
+    var attached by mutableStateOf<File?>(null)
+    var dragging by mutableStateOf(false)
+
+    fun toggle(id: String) {
+        when (id) {
+            "left" -> sideOpen = !sideOpen
+            "right" -> agentOpen = !agentOpen
+            "bottom" -> timeOpen = !timeOpen
+        }
+        prefs["show.$id"] =
+            when (id) {
+                "left" -> sideOpen
+                "right" -> agentOpen
+                else -> timeOpen
+            }.toString()
+        arrange()
+    }
+
+    fun showAgent() {
+        if (!agentOpen) toggle("right")
+    }
+
     fun goto(id: String) {
+        if (id == "settings" || id == "home") desk.history.replay = false
+        if (id == "settings" && page != "settings") previous = page
         page = id
         (cards.layout as CardLayout).show(cards, if (id == "browser") "browser" else "page")
+        arrange()
         if (id == "browser") host.tool.getComponentProvider("Listing")?.requestFocus()
+        if (id == "home")
+            SwingUtilities.invokeLater {
+                if (page == "home") cards.getComponent(1).requestFocusInWindow()
+            }
     }
 
     fun compose(block: @Composable () -> Unit) =
         ComposePanel().apply {
             minimumSize = Dimension(0, 0)
             setContent {
+                val scheme = if (dark) darkColors() else lightColors()
                 MaterialTheme(
                     colors =
-                        if (dark) darkColors(primary = blue, surface = panel, onSurface = fg)
-                        else lightColors(primary = accent, surface = panel, onSurface = fg)
+                        scheme.copy(
+                            primary = fg,
+                            onPrimary = bg,
+                            background = bg,
+                            surface = bg,
+                            onSurface = fg,
+                            onBackground = fg,
+                            secondary = accent,
+                        ),
+                    shapes =
+                        Shapes(
+                            small = androidx.compose.foundation.shape.RoundedCornerShape(9.dp),
+                            medium = RoundedCornerShape(12.dp),
+                        ),
+                    typography =
+                        Typography(
+                            body1 =
+                                androidx.compose.ui.text.TextStyle(
+                                    fontSize = 14.sp,
+                                    lineHeight = 21.sp,
+                                ),
+                            button =
+                                androidx.compose.ui.text.TextStyle(
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium,
+                                ),
+                        ),
                 ) {
                     Surface(Modifier.fillMaxSize(), color = bg, contentColor = fg) { block() }
                 }
@@ -102,158 +166,232 @@ class Shell(val host: Host, val home: File) {
     lateinit var right: JSplitPane
     lateinit var bottom: JSplitPane
 
-    fun split(
+    private fun split(
         id: String,
         a: JComponent,
         b: JComponent,
-        size: Int,
         vertical: Boolean = false,
     ): JSplitPane {
         a.minimumSize = Dimension(0, 0)
         b.minimumSize = Dimension(0, 0)
-        val split =
-            JSplitPane(
+        return JSplitPane(
                 if (vertical) JSplitPane.VERTICAL_SPLIT else JSplitPane.HORIZONTAL_SPLIT,
                 a,
                 b,
             )
-        split.apply {
-            border = null
-            isContinuousLayout = true
-            dividerSize = 5
-            background = java.awt.Color(0x12161b)
-            setUI(BasicSplitPaneUI())
-            (ui as BasicSplitPaneUI).divider.border = null
-            resizeWeight = if (id == "left") 0.0 else 1.0
-            minimumSize = Dimension(0, 0)
-            name = id
-            putClientProperty("initial", prefs.getProperty(id)?.toIntOrNull() ?: size)
+            .apply {
+                name = id
+                setUI(
+                    object : BasicSplitPaneUI() {
+                        override fun createDefaultDivider() =
+                            object : javax.swing.plaf.basic.BasicSplitPaneDivider(this) {
+                                override fun paint(g: java.awt.Graphics) {
+                                    g.color =
+                                        java.awt.Color((if (id == "left") nav else bg).toArgb())
+                                    g.fillRect(0, 0, width, height)
+                                    g.color = java.awt.Color(line.toArgb())
+                                    if (vertical) g.drawLine(0, 2, width, 2)
+                                    else g.drawLine(2, 0, 2, height)
+                                }
+                            }
+                    }
+                )
+                border = null
+                (ui as BasicSplitPaneUI).divider.border = null
+                dividerSize = 5
+                isContinuousLayout = true
+                resizeWeight = if (id == "left") 0.0 else 1.0
+                minimumSize = Dimension(0, 0)
+                addPropertyChangeListener(JSplitPane.DIVIDER_LOCATION_PROPERTY) {
+                    if (mounted && !layingOut && dividerSize > 0) {
+                        val px =
+                            if (id == "left") dividerLocation
+                            else (if (vertical) height else width) - dividerLocation - dividerSize
+                        if (px >= if (vertical) 75 else 155) prefs["size.$id"] = px.toString()
+                    }
+                }
+            }
+    }
+
+    private fun arrange() {
+        if (!mounted) return
+        layingOut = true
+        try {
+            fun place(
+                split: JSplitPane,
+                child: java.awt.Component,
+                open: Boolean,
+                size: Int,
+                low: Int,
+                high: Int,
+            ) {
+                child.minimumSize =
+                    when {
+                        !open -> Dimension(0, 0)
+                        split === bottom -> Dimension(0, low)
+                        else -> Dimension(low, 0)
+                    }
+                child.isVisible = open
+                split.dividerSize = if (open) 5 else 0
+                val length = if (split === bottom) split.height else split.width
+                val extent =
+                    if (open)
+                        (prefs.getProperty("size." + split.name)?.toIntOrNull() ?: size).coerceIn(
+                            low,
+                            high.coerceAtLeast(low),
+                        )
+                    else 0
+                split.dividerLocation =
+                    if (split === left) extent
+                    else (length - extent - split.dividerSize).coerceAtLeast(0)
+                split.doLayout()
+                split.validate()
+            }
+            place(left, left.leftComponent, sideOpen, 240, 185, left.width / 3)
+            place(right, right.rightComponent, analyzing && agentOpen, 356, 265, right.width - 430)
+            place(bottom, bottom.bottomComponent, analyzing && timeOpen, 86, 80, bottom.height / 3)
+        } finally {
+            layingOut = false
         }
-        return split
     }
 
     fun mount() {
         val native = host.browser.getComponent(0)
         host.browser.remove(native)
         cards.add(native, "browser")
-        cards.add(compose { content() }, "page")
+        val view = compose { content() }
+        installDrop(view)
+        cards.add(view, "page")
         val stage =
             JPanel(BorderLayout()).apply {
-                minimumSize = Dimension(0, 0)
                 add(
-                    compose {
-                            Row(
-                                Modifier.background(panel).padding(horizontal = 16.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(t(page), fontWeight = FontWeight.Medium)
-                                Spacer(Modifier.weight(1f))
-                                Text(this@Shell.location, color = accent, fontSize = 13.sp)
-                                Text(
-                                    "   ● " + t(if (desk.history.live) "live" else "history"),
-                                    color = if (desk.history.live) green else gold,
-                                    fontSize = 14.sp,
-                                )
-                                IconButton({
-                                    right.dividerLocation =
-                                        if (right.width - right.dividerLocation < 30)
-                                            right.width - 325
-                                        else right.width
-                                }) {
-                                    Icon(Icons.Default.Person, t("agent"))
-                                }
-                            }
-                        }
-                        .apply { preferredSize = Dimension(480, 44) },
+                    compose { header() }.apply { preferredSize = Dimension(450, 48) },
                     BorderLayout.NORTH,
                 )
                 add(cards)
             }
-        bottom = split("bottom", stage, compose { timeline() }, 110, true)
-        right = split("right", bottom, compose { controls() }, 315)
-        left = split("left", compose { sidebar() }, right, 218)
-        host.browser.add(
-            compose { rail() }.apply { preferredSize = Dimension(54, 430) },
-            BorderLayout.WEST,
-        )
+        bottom = split("bottom", stage, compose { timeline() }, true)
+        right = split("right", bottom, compose { controls() })
+        left = split("left", compose { navigation() }, right)
+        bottom.minimumSize = Dimension(370, 0)
+        right.minimumSize = Dimension(645, 0)
         host.browser.add(left)
-        frame.rootPane.registerKeyboardAction(
-            { importSample() },
-            KeyStroke.getKeyStroke("meta shift O"),
-            JComponent.WHEN_IN_FOCUSED_WINDOW,
-        )
-        frame.rootPane.registerKeyboardAction(
-            { goto("settings") },
-            KeyStroke.getKeyStroke("meta COMMA"),
-            JComponent.WHEN_IN_FOCUSED_WINDOW,
-        )
-        frame.rootPane.registerKeyboardAction(
-            { if (desk.ctrl.running) desk.ctrl.interrupt(false) else desk.ctrl.start() },
-            KeyStroke.getKeyStroke("meta ENTER"),
-            JComponent.WHEN_IN_FOCUSED_WINDOW,
-        )
+        fun shortcut(key: String, block: () -> Unit) {
+            frame.rootPane.registerKeyboardAction(
+                { block() },
+                KeyStroke.getKeyStroke(key),
+                JComponent.WHEN_IN_FOCUSED_WINDOW,
+            )
+        }
+        val root = frame.rootPane
+        root.putClientProperty("apple.awt.fullWindowContent", true)
+        root.putClientProperty("apple.awt.transparentTitleBar", true)
+        root.putClientProperty("apple.awt.windowTitleVisible", false)
+        shortcut("meta shift O") { importSample() }
+        shortcut("meta COMMA") { goto("settings") }
+        shortcut("meta N") { goto("home") }
+        shortcut("meta shift F") { goto("search") }
+        shortcut("meta ENTER") {
+            when {
+                desk.ctrl.running -> desk.ctrl.interrupt(false)
+                page == "home" -> submitDraft()
+                analyzing -> desk.ctrl.start()
+            }
+        }
         frame.minimumSize = Dimension(980, 660)
+        frame.addWindowFocusListener(
+            object : java.awt.event.WindowAdapter() {
+                override fun windowGainedFocus(e: java.awt.event.WindowEvent) {
+                    frame.removeWindowFocusListener(this)
+                    SwingUtilities.invokeLater { if (page == "home") view.requestFocusInWindow() }
+                }
+            }
+        )
         host.show()
-        if (desk.branches.isEmpty()) goto("overview")
+        if (desk.branches.isEmpty()) goto("home")
         SwingUtilities.invokeLater {
             frame.validate()
-            listOf(left, right, bottom).forEach { split ->
-                with(split) {
-                    val w = getClientProperty("initial") as Int
-                    val len = if (this === bottom) height else width
-                    dividerLocation =
-                        if (this === left) w else (len - w - dividerSize).coerceAtLeast(0)
-                    doLayout()
-                    validate()
-                    addPropertyChangeListener(JSplitPane.DIVIDER_LOCATION_PROPERTY) {
-                        val n = if (this === bottom) height else width
-                        prefs[name] =
-                            (if (this === left) dividerLocation
-                                else n - dividerSize - dividerLocation)
-                                .toString()
+            if (page == "home") view.requestFocusInWindow()
+            mounted = true
+            arrange()
+            frame.addComponentListener(
+                object : java.awt.event.ComponentAdapter() {
+                    override fun componentResized(e: java.awt.event.ComponentEvent) {
+                        SwingUtilities.invokeLater { arrange() }
                     }
                 }
+            )
+        }
+    }
+
+    fun choose(): File? {
+        val dialog = java.awt.FileDialog(frame, t("attach"), java.awt.FileDialog.LOAD)
+        try {
+            dialog.isVisible = true
+            return dialog.files.firstOrNull()
+        } finally {
+            dialog.dispose()
+        }
+    }
+
+    fun importSample() {
+        if (!desk.busy) choose()?.let { file -> desk.work { desk.add(file) } }
+    }
+
+    fun submitDraft() {
+        if (desk.busy) return
+        val file = attached ?: choose() ?: return
+        val prompt = draft
+        desk.work {
+            desk.add(file)
+            Host.edt {
+                desk.ctrl.input = prompt
+                draft = ""
+                attached = null
+                showAgent()
             }
         }
     }
 
-    @Composable
-    fun rail() {
-        Column(
-            Modifier.fillMaxSize()
-                .background(if (dark) Color(0xff171c23) else panel)
-                .padding(top = 10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            listOf(
-                    Icons.Default.Menu to "workspace",
-                    Icons.Default.Add to "import",
-                    Icons.Default.Search to "search",
-                    Icons.Default.List to "sessions",
-                    Icons.Default.DateRange to "timeline",
-                )
-                .forEach { (icon, id) ->
-                    IconButton({
-                        when (id) {
-                            "workspace" ->
-                                left.dividerLocation = if (left.dividerLocation < 25) 218 else 0
-                            "import" -> importSample()
-                            "timeline" ->
-                                bottom.dividerLocation =
-                                    if (bottom.height - bottom.dividerLocation < 30)
-                                        bottom.height - 115
-                                    else bottom.height
-                            else -> goto(id)
-                        }
-                    }) {
-                        Icon(icon, t(id), tint = if (id == page) accent else muted)
+    private fun installDrop(view: JComponent) {
+        val flavor = java.awt.datatransfer.DataFlavor.javaFileListFlavor
+        java.awt.dnd.DropTarget(
+            view,
+            object : java.awt.dnd.DropTargetAdapter() {
+                override fun dragEnter(e: java.awt.dnd.DropTargetDragEvent) {
+                    dragging = page == "home" && !desk.busy && e.isDataFlavorSupported(flavor)
+                    if (!dragging) e.rejectDrag()
+                    else e.acceptDrag(java.awt.dnd.DnDConstants.ACTION_COPY)
+                }
+
+                override fun dragExit(e: java.awt.dnd.DropTargetEvent) {
+                    dragging = false
+                }
+
+                override fun drop(e: java.awt.dnd.DropTargetDropEvent) {
+                    if (!dragging) {
+                        e.rejectDrop()
+                        return
+                    }
+                    dragging = false
+                    e.acceptDrop(java.awt.dnd.DnDConstants.ACTION_COPY)
+                    val file =
+                        runCatching {
+                                (e.transferable.getTransferData(flavor) as List<*>).singleOrNull()
+                                    as? File
+                            }
+                            .getOrNull()
+                    if (file != null && file.isFile) {
+                        attached = file
+                        status = ""
+                        e.dropComplete(true)
+                    } else {
+                        status = t("drop")
+                        e.dropComplete(false)
                     }
                 }
-            Spacer(Modifier.weight(1f))
-            IconButton({ goto("settings") }) {
-                Icon(Icons.Default.Settings, t("settings"), tint = muted)
-            }
-        }
+            },
+        )
     }
 
     @Composable
@@ -262,8 +400,7 @@ class Shell(val host: Host, val home: File) {
             title,
             Modifier.fillMaxWidth()
                 .background(
-                    if (selected) if (dark) Color(0xff354b63) else Color(0xffdcecff)
-                    else Color.Transparent,
+                    if (selected) this.selected else Color.Transparent,
                     RoundedCornerShape(6.dp),
                 )
                 .clickable(onClick = action)
@@ -274,40 +411,9 @@ class Shell(val host: Host, val home: File) {
     }
 
     @Composable
-    fun sidebar() {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(10.dp, 18.dp)) {
-            Text(
-                t("workspace"),
-                Modifier.padding(10.dp),
-                fontWeight = FontWeight.Bold,
-                fontSize = 14.sp,
-            )
-            item("＋  " + t("import"), color = accent) { importSample() }
-            desk.branches
-                .distinctBy { it.sample }
-                .forEach { b ->
-                    item(
-                        (if (b.sample == desk.current?.sample) "▾  " else "▸  ") + b.file,
-                        color = if (b.sample == desk.current?.sample) accent else fg,
-                    ) {
-                        if (b.sample == desk.current?.sample && host.active?.isClosed == false)
-                            goto("overview")
-                        else desk.work { desk.select(b) }
-                    }
-                }
-            pages.take(5).forEach { id -> item(t(id), page == id) { goto(id) } }
-            Spacer(Modifier.height(22.dp))
-            Text(t("hyp"), Modifier.padding(10.dp), fontWeight = FontWeight.Bold, fontSize = 14.sp)
-            desk.ctrl.steps.take(desk.history.index + 1).hypotheses().forEach { (title, v) ->
-                item("●  " + title, color = phaseColor(v.value.phase)) { jump(v.index) }
-            }
-        }
-    }
-
-    @Composable
     fun card(title: String, body: String) {
         Column(Modifier.fillMaxWidth().background(panel, RoundedCornerShape(8.dp)).padding(15.dp)) {
-            Text(title, color = accent, fontWeight = FontWeight.Medium, fontSize = 14.sp)
+            Text(title, color = fg, fontWeight = FontWeight.Medium, fontSize = 14.sp)
             Spacer(Modifier.height(7.dp))
             Text(body, fontSize = 14.sp, lineHeight = 21.sp)
         }
@@ -315,57 +421,73 @@ class Shell(val host: Host, val home: File) {
 
     @Composable
     fun settings() {
-        listOf("language", "answer", "theme").forEachIndexed { i, id ->
-            Text(t(id), fontWeight = FontWeight.Bold)
-            Row {
-                val v = listOf(zh, aiZh, dark)[i]
-                listOf(true, false).forEach { option ->
-                    TextButton({
-                        when (i) {
-                            0 -> zh = option
-                            1 -> aiZh = option
-                            else -> dark = option
+        Text(t("general"), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+        Column(
+            Modifier.fillMaxWidth()
+                .border(1.dp, line, RoundedCornerShape(14.dp))
+                .padding(horizontal = 16.dp)
+        ) {
+            listOf("language", "answer", "theme").forEachIndexed { i, id ->
+                if (i != 0) Divider(color = line)
+                Row(
+                    Modifier.fillMaxWidth().height(62.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Glyph(listOf("language", "spark", "theme")[i], 17, quiet)
+                    Text(t(id), Modifier.weight(1f))
+                    val value = listOf(zh, aiZh, dark)[i]
+                    Row(Modifier.background(panel, RoundedCornerShape(9.dp)).padding(3.dp)) {
+                        listOf(true, false).forEach { v ->
+                            val label =
+                                if (i == 2) t(if (v) "dark" else "light")
+                                else if (v) "简体中文" else "English"
+                            val selected = value == v
+                            Text(
+                                label,
+                                hit(
+                                        Modifier.background(
+                                            if (selected) bg else Color.Transparent,
+                                            RoundedCornerShape(7.dp),
+                                        ),
+                                        radius = 7,
+                                    ) {
+                                        when (i) {
+                                            0 -> zh = v
+                                            1 -> aiZh = v
+                                            else -> dark = v
+                                        }
+                                        save()
+                                    }
+                                    .padding(13.dp, 5.dp),
+                                fontSize = 13.sp,
+                                color = if (selected) fg else quiet,
+                            )
                         }
-                        save()
-                    }) {
-                        Text(
-                            (if (v == option) "●  " else "○  ") +
-                                if (i == 2) t(if (option) "dark" else "light")
-                                else if (option) "简体中文" else "English"
-                        )
                     }
                 }
             }
         }
+        Spacer(Modifier.height(4.dp))
+        Text(t("models"), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
     }
 
     @Composable
     fun content() {
-        if (page == "overview" && sample.isBlank()) {
-            Column(
-                Modifier.fillMaxSize().padding(42.dp),
-                verticalArrangement = Arrangement.Center,
-            ) {
-                Text("RevGuide", color = accent, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                Text(
-                    t("welcome"),
-                    Modifier.padding(vertical = 12.dp),
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 32.sp,
-                )
-                Text(t("intro"), color = muted, lineHeight = 24.sp)
-                Spacer(Modifier.height(26.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Button({ importSample() }, enabled = !desk.busy) { Text("＋ " + t("folder")) }
-                    TextButton({ goto("settings") }) { Text(t("connect") + " ↗") }
+        if (page == "home") {
+            landing()
+            return
+        }
+        if (page == "search" && sample.isBlank()) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    Glyph("search", 30, quiet)
+                    Text(t("searchEmpty"), color = quiet)
+                    Button({ importSample() }) { Text(t("folder")) }
                 }
-                if (desk.busy) LinearProgressIndicator(Modifier.padding(top = 16.dp))
-                Text(
-                    "ARM64   ELF  /  SO  /  Mach-O      ·      x86-64   PE",
-                    Modifier.padding(top = 28.dp),
-                    fontSize = 13.sp,
-                    color = muted,
-                )
             }
             return
         }
@@ -378,10 +500,15 @@ class Shell(val host: Host, val home: File) {
             return
         }
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp),
+            Modifier.fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .wrapContentWidth(Alignment.CenterHorizontally)
+                .widthIn(max = 760.dp)
+                .fillMaxWidth()
+                .padding(28.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Text(t(page), fontSize = 23.sp, fontWeight = FontWeight.Bold)
+            if (status.isNotBlank() && !analyzing) Text(status, color = warn)
             when (page) {
                 "sessions" -> {
                     branches()
@@ -416,6 +543,7 @@ class Shell(val host: Host, val home: File) {
                 "settings" -> {
                     settings()
                     providerSettings()
+                    Divider(color = line)
                     card(t("engine"), "Ghidra 12.1.2    ·    " + System.getProperty("os.arch"))
                     card(
                         t("storage"),
@@ -459,13 +587,6 @@ class Shell(val host: Host, val home: File) {
                 }
                 else -> Text(if (sample.isBlank()) t("open") else t("noData"))
             }
-        }
-    }
-
-    fun importSample() {
-        val picker = JFileChooser()
-        if (picker.showOpenDialog(frame) == JFileChooser.APPROVE_OPTION) {
-            desk.work { desk.add(picker.selectedFile) }
         }
     }
 }
