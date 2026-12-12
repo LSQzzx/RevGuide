@@ -1,0 +1,10 @@
+.gradle/
+.kotlin/
+.deps/
+build/
+dist/
+.DS_Store
+.idea/
+*.iml
+*.log
+.env
