@@ -1,0 +1,36 @@
+workspace|WORKSPACE|工作区
+overview|Overview|样本概览
+browser|Ghidra Workspace|Ghidra 工作区
+graph|Analysis Graph|分析图谱
+sessions|Agent Sessions|分析会话
+report|Analysis Report|分析报告
+settings|Settings|设置
+hyp|HYPOTHESES|分析假设
+agent|AI AGENT|AI 助手
+timeline|ANALYSIS TIMELINE|分析时间轴
+live|Live|实时
+history|History|历史
+import|Import binary|导入样本
+direct|Direct the agent…|输入分析目标…
+open|Open a binary to start a session.|导入二进制文件以开始分析。
+language|Interface language|界面语言
+answer|AI language|AI 交互语言
+theme|Appearance|外观
+dark|Dark|深色
+light|Light|浅色
+ready|Ready|就绪
+search|Search|搜索
+noData|No recorded steps|暂无分析步骤
+goal|Objective|分析目标
+observation|Observation|观察结果
+next|Next action|下一步
+decision|Assessment|当前判断
+error|Error|错误
+cancel|Cancel|取消
+save|Save|保存
+back|Back to live|返回实时
+run|Run|运行
+pause|Pause|暂停
+stop|Stop|停止
+step|Step|单步
+branch|New branch|新建分支

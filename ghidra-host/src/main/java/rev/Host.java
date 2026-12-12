@@ -36,6 +36,7 @@ public final class Host extends DefaultProjectManager {
         var template = (GhidraToolTemplate)getUserToolChest().getToolTemplate("CodeBrowser");
         var layout = template.getToolElement().getChild("ROOT_NODE");
         if (layout != null) {
+            org.jdom2.Element listing=null;
             var nodes = layout.getDescendants(new org.jdom2.filter.ElementFilter("COMPONENT_INFO"));
             while(nodes.hasNext()) {
                 var node = nodes.next();
@@ -43,12 +44,17 @@ public final class Host extends DefaultProjectManager {
                     case "Console", "Program Tree", "DataTypes Provider" -> node.setAttribute("ACTIVE","false");
                     case "Listing" -> {
                         var pane = node.getParentElement();
+                        listing = pane;
                         var split = pane.getParentElement();
                         if(split.getName().equals("SPLIT_NODE")) {
                             split.setAttribute("ORIENTATION","VERTICAL").setAttribute("DIVIDER_LOCATION","380");
                         }
                     }
                 }
+            }
+            if(listing!=null && listing.getParentElement().getChildren().size()==2) {
+                var parent=listing.getParentElement();
+                parent.addContent(listing.detach());
             }
         }
         tool = new GhidraTool(project,template) {
@@ -59,10 +65,22 @@ public final class Host extends DefaultProjectManager {
         frame = tool.getToolFrame();
         frame.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
         var pane = frame.getContentPane();
-        var center = ((BorderLayout)pane.getLayout()).getLayoutComponent(BorderLayout.CENTER);
-        pane.remove(center);
-        browser.add(center);
-        pane.add(browser, BorderLayout.CENTER);
+        var shell=new JPanel(new BorderLayout()) {
+            @Override protected void addImpl(Component c,Object constraints,int index){
+                if(BorderLayout.NORTH.equals(constraints)) pane.add(c,constraints);
+                else super.addImpl(c,constraints,index);
+            }
+            @Override public void remove(Component c) {
+                if(c.getParent()==pane) pane.remove(c); else super.remove(c);
+            }
+        };
+        frame.setContentPane(shell);
+        browser.add(pane);
+        shell.add(browser);
+        frame.addPropertyChangeListener("title", e -> {
+            if (!frame.getTitle().startsWith("RevGuide"))
+                frame.setTitle("RevGuide — " + (active==null ? "Analysis Workspace" : active.getName()));
+        });
     }
     public static <T> T edt(Callable<T> work) throws Exception {
         if(SwingUtilities.isEventDispatchThread()) return work.call();

@@ -1,0 +1,205 @@
+package rev
+
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.awt.ComposePanel
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.*
+import java.awt.BorderLayout
+import java.awt.CardLayout
+import java.awt.Dimension
+import java.io.File
+import java.util.*
+import javax.swing.*
+import javax.swing.plaf.basic.BasicSplitPaneUI
+
+val blue=Color(0xff82bce8)
+val gold=Color(0xffecc374)
+val green=Color(0xff80cfa4)
+val muted=Color(0xff90a2b9)
+val pages=listOf("overview","browser","graph","sessions","report","settings","search")
+val labels=object{}.javaClass.getResourceAsStream("/labels.tsv")!!.bufferedReader().readLines()
+    .filter{it.isNotBlank()}.map{it.split('|')}.associateBy{it.first()}
+
+class Shell(val host:Host,val home:File) {
+    val config=File(home,"ui.properties")
+    val prefs=Properties().apply {if(config.exists()) config.inputStream().use{load(it)}}
+    var zh by mutableStateOf(prefs.getProperty("lang",Locale.getDefault().language)=="zh")
+    var aiZh by mutableStateOf(prefs.getProperty("agent","zh")=="zh")
+    var dark by mutableStateOf(prefs.getProperty("theme","dark")=="dark")
+    var page by mutableStateOf("browser")
+    var status by mutableStateOf("")
+    var sample by mutableStateOf("")
+    var location by mutableStateOf("")
+    val cards=JPanel(CardLayout())
+    val frame=host.frame
+    fun t(id:String)=labels[id]?.get(if(zh) 2 else 1) ?: id
+    val bg get()=if(dark) Color(0xff1b2129) else Color(0xffeef2f7)
+    val panel get()=if(dark) Color(0xff222b37) else Color.White
+    val fg get()=if(dark) Color(0xffd2dce9) else Color(0xff263448)
+    val accent get()=if(dark) blue else Color(0xff216099)
+    fun save(){
+        prefs["lang"]=if(zh)"zh" else "en"
+        prefs["agent"]=if(aiZh)"zh" else "en"
+        prefs["theme"]=if(dark)"dark" else "light"
+        config.outputStream().use{prefs.store(it,null)}
+    }
+    fun goto(id:String) {
+        page=id
+        (cards.layout as CardLayout).show(cards,if(id=="browser")"browser" else "page")
+        if(id=="browser") host.tool.getComponentProvider("Listing")?.requestFocus()
+    }
+    fun compose(block:@Composable ()->Unit)=ComposePanel().apply {
+        minimumSize=Dimension(0,0)
+        setContent {
+            MaterialTheme(colors=if(dark) darkColors(primary=blue,surface=panel,onSurface=fg)
+                 else lightColors(primary=accent,surface=panel,onSurface=fg)) {
+                Surface(Modifier.fillMaxSize(),color=bg,contentColor=fg){block()}
+            }
+        }
+    }
+    lateinit var left:JSplitPane
+    lateinit var right:JSplitPane
+    lateinit var bottom:JSplitPane
+    fun split(id:String,a:JComponent,b:JComponent,size:Int,vertical:Boolean=false):JSplitPane {
+        a.minimumSize=Dimension(0,0)
+        b.minimumSize=Dimension(0,0)
+        val split=JSplitPane(if(vertical)JSplitPane.VERTICAL_SPLIT else JSplitPane.HORIZONTAL_SPLIT,a,b)
+        split.apply {
+            border=null; isContinuousLayout=true; dividerSize=5
+            background=java.awt.Color(0x12161b)
+            setUI(BasicSplitPaneUI())
+            (ui as BasicSplitPaneUI).divider.border=null
+            resizeWeight=if(id=="left")0.0 else 1.0
+            minimumSize=Dimension(0,0)
+            javax.swing.Timer(when(id){"left"->250;"right"->450;else->600}) {
+                val len=if(vertical)height else width
+                val w=prefs.getProperty(id)?.toIntOrNull()?:size
+                dividerLocation=if(id=="left")w else (len-w-dividerSize).coerceAtLeast(0)
+                addPropertyChangeListener(JSplitPane.DIVIDER_LOCATION_PROPERTY) {
+                    val n=if(vertical)height else width
+                    prefs[id]=(if(id=="left")dividerLocation else n-dividerSize-dividerLocation).toString()
+                }
+            }.apply {isRepeats=false;start()}
+        }
+        return split
+    }
+    fun mount(){
+        val native=host.browser.getComponent(0)
+        host.browser.remove(native)
+        cards.add(native,"browser")
+        cards.add(compose { content() },"page")
+        val stage=JPanel(BorderLayout()).apply {
+            minimumSize=Dimension(0,0)
+            add(compose {
+                Row(Modifier.background(panel).padding(horizontal=16.dp),verticalAlignment=Alignment.CenterVertically) {
+                    Text(t(page),fontWeight=FontWeight.Medium)
+                    Spacer(Modifier.weight(1f))
+                    Text(this@Shell.location,color=accent,fontSize=13.sp)
+                    Text("   ● "+t("live"),color=green,fontSize=14.sp)
+                    IconButton({right.dividerLocation=if(right.width-right.dividerLocation<30)right.width-325 else right.width}){Icon(Icons.Default.Person,t("agent"))}
+                }
+            }.apply{preferredSize=Dimension(480,44)},BorderLayout.NORTH)
+            add(cards)
+        }
+        bottom=split("bottom",stage,compose { timeline() },110,true)
+        right=split("right",bottom,compose { agentPanel() },315)
+        left=split("left",compose { sidebar() },right,218)
+        host.browser.add(compose { rail() }.apply{preferredSize=Dimension(54,430)},BorderLayout.WEST)
+        host.browser.add(left)
+        frame.minimumSize=Dimension(980,660)
+        host.show()
+    }
+    @Composable fun rail(){
+        Column(Modifier.fillMaxSize().background(if(dark) Color(0xff171c23) else panel).padding(top=10.dp),horizontalAlignment=Alignment.CenterHorizontally){
+            listOf(Icons.Default.Menu to "workspace",Icons.Default.Add to "import",Icons.Default.Search to "search",
+                Icons.Default.List to "sessions",Icons.Default.DateRange to "timeline").forEach { (icon,id)->
+                IconButton({when(id){
+                    "workspace"->left.dividerLocation=if(left.dividerLocation<25)218 else 0
+                    "import"->importSample()
+                    "timeline"->bottom.dividerLocation=if(bottom.height-bottom.dividerLocation<30)bottom.height-115 else bottom.height
+                    else->goto(id)
+                }}){ Icon(icon,t(id),tint=if(id==page)accent else muted) }
+            }
+            Spacer(Modifier.weight(1f))
+            IconButton({goto("settings")}){Icon(Icons.Default.Settings,t("settings"),tint=muted)}
+        }
+    }
+    @Composable fun item(title:String,selected:Boolean=false,color:Color=fg,action:()->Unit){
+        Text(title,Modifier.fillMaxWidth().background(if(selected)if(dark) Color(0xff354b63) else Color(0xffdcecff) else Color.Transparent,
+            RoundedCornerShape(6.dp)).clickable(onClick=action).padding(12.dp,9.dp),color=if(selected)accent else color,fontSize=14.sp)
+    }
+    @Composable fun sidebar(){
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(10.dp,18.dp)){
+            Text(t("workspace"),Modifier.padding(10.dp),fontWeight=FontWeight.Bold,fontSize=14.sp)
+            item("＋  "+t("import"),color=accent){importSample()}
+            if(sample.isNotEmpty()) item("▾  $sample"){goto("overview")}
+            pages.take(5).forEach { id->item(t(id),page==id){goto(id)} }
+            Spacer(Modifier.height(22.dp))
+            Text(t("hyp"),Modifier.padding(10.dp),fontWeight=FontWeight.Bold,fontSize=14.sp)
+        }
+    }
+    @Composable fun card(title:String,body:String){
+        Column(Modifier.fillMaxWidth().background(panel,RoundedCornerShape(8.dp)).padding(15.dp)){
+            Text(title,color=accent,fontWeight=FontWeight.Medium,fontSize=14.sp)
+            Spacer(Modifier.height(7.dp));Text(body,fontSize=14.sp,lineHeight=21.sp)
+        }
+    }
+    @Composable fun settings(){
+        listOf("language","answer","theme").forEachIndexed { i,id->
+            Text(t(id),fontWeight=FontWeight.Bold)
+            Row {
+                val v=listOf(zh,aiZh,dark)[i]
+                listOf(true,false).forEach { option->
+                    TextButton({when(i){0->zh=option;1->aiZh=option;else->dark=option};save()}){
+                        Text((if(v==option)"●  " else "○  ")+if(i==2)t(if(option)"dark" else "light")else if(option)"简体中文" else "English")
+                    }
+                }
+            }
+        }
+    }
+    @Composable fun content(){
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
+            Text(t(page),fontSize=23.sp,fontWeight=FontWeight.Bold)
+            when(page){
+                "settings"->settings()
+                else->Text(if(sample.isBlank())t("open") else t("noData"))
+            }
+        }
+    }
+    @Composable fun agentPanel(){
+        Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
+            Text(t("agent"),fontWeight=FontWeight.Bold)
+            if(status.isNotEmpty()) Text(status,color=gold)
+            if(sample.isBlank())card(t("ready"),t("open"))
+            Spacer(Modifier.weight(1f))
+            TextButton({goto("settings")}) { Text(t("settings")) }
+        }
+    }
+    @Composable fun timeline(){
+        Column(Modifier.fillMaxSize().background(panel).padding(16.dp,10.dp)){
+            Text(t("timeline"),fontSize=13.sp,color=muted)
+            Slider(0f,{},enabled=false)
+        }
+    }
+    fun importSample(){
+        val picker=JFileChooser()
+        if(picker.showOpenDialog(frame)==JFileChooser.APPROVE_OPTION){
+            Thread {
+                runCatching {
+                    status=t("import")+"…"
+                    host.open(host.importFile(picker.selectedFile,"run"+System.nanoTime()),false)
+                    sample=picker.selectedFile.name
+                    status=""
+                }.onFailure{ status=it.message.orEmpty() }
+            }.start()
+        }
+    }
+}
