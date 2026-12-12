@@ -307,8 +307,17 @@ class Shell(val host: Host, val home: File) {
                 }
             }
         )
-        host.show()
+        // Put the editor in the component tree before AWT chooses its first focus owner.
         if (desk.branches.isEmpty()) goto("home")
+        frame.focusTraversalPolicy =
+            object : LayoutFocusTraversalPolicy() {
+                override fun getDefaultComponent(
+                    container: java.awt.Container
+                ): java.awt.Component? =
+                    if (page == "home" && view.isVisible) view
+                    else super.getDefaultComponent(container)
+            }
+        host.show()
         SwingUtilities.invokeLater {
             frame.validate()
             if (page == "home") view.requestFocusInWindow()

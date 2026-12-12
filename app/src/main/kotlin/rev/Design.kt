@@ -181,12 +181,11 @@ fun Shell.section(title: String) {
 
 @Composable
 fun Shell.mark(size: Int = 32) {
-    Box(
-        Modifier.size(size.dp).background(fg, RoundedCornerShape((size * .27).dp)),
-        contentAlignment = Alignment.Center,
-    ) {
-        Glyph("code", (size * .66).toInt(), bg)
-    }
+    Image(
+        remember { Brand.mark.toComposeImageBitmap() },
+        "RevGuide",
+        Modifier.size((size * 1.2).dp),
+    )
 }
 
 @Composable
