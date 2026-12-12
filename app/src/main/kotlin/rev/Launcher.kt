@@ -207,8 +207,8 @@ class Launcher : GhidraLaunchable {
                                 mapOf(
                                     "url" to "http://127.0.0.1:18851/v1",
                                     "model" to "revtest",
-                                    "context" to "4096",
-                                    "output" to "512",
+                                    "context" to "8192",
+                                    "output" to "1408",
                                 ),
                         )
                     ctrl.goal =
@@ -218,7 +218,28 @@ class Launcher : GhidraLaunchable {
                             OpenModel(ctrl.profile, "", false).use { ctrl.run(it) }
                         }
                     }
-                    println("MODEL " + ctrl.steps.map { it.d.op + " " + it.d.assessment })
+                    println(
+                        "MODEL " +
+                            ctrl.steps.map {
+                                it.d.op +
+                                    " " +
+                                    it.d.args.str("why") +
+                                    " " +
+                                    it.d.args.str("lookFor") +
+                                    " " +
+                                    it.d.assessment
+                            }
+                    )
+                    val read = ctrl.steps.indexOfFirst { it.d.op == "decompile" && !it.failure }
+                    if (read >= 0) {
+                        val lesson = ctrl.steps.lesson(read)!!
+                        println(
+                            "TEACH " +
+                                listOf(lesson.why, lesson.excerpt, lesson.conclusion, lesson.next)
+                        )
+                        desk.guide.restore(read)
+                        shell.preview("LiveLesson", 360, 880) { shell.controls() }
+                    }
                     check(
                         ctrl.steps.any { it.d.op == "decompile" && it.result.contains("return") } &&
                             ctrl.state == "finish" &&
@@ -229,19 +250,55 @@ class Launcher : GhidraLaunchable {
                 check(desk.bridge.read("decompile", address.toString()).contains("DEMO"))
                 if (System.getenv("REV_PIPELINE") != null) {
                     val c = desk.ctrl
-                    c.goal = "Review the file header"
+                    c.goal = "从入口开始，解释文件头检查的逻辑"
                     val actions = listOf("decompile", "comment", "finish").iterator()
                     val test = Model {
                         val op = actions.next()
+                        val question =
+                            when (op) {
+                                "decompile" -> "函数怎样识别输入格式？"
+                                "comment" -> "标注文件头的校验条件"
+                                else -> "汇总文件头的校验逻辑"
+                            }
                         Decision(
                             obj(
-                                """{"op":"$op","address":"$address","objective":"Read header","hypothesis":"Header check","state":"supported","evidence":[${if(op=="decompile")1 else c.steps.size}],"payload":"{\"text\":\"Review\",\"scope\":\"function\"}"}"""
+                                """{"op":"$op","address":"$address","objective":"$question","why":"调用方传入一段缓冲区。先看它在哪个条件下被拒绝，就能缩小需要解释的范围。","lookFor":"看高亮的比较语句，再对照下方跳转和返回值。","reviewOf":${c.steps.size},"quote":"0x4f4d4544","finding":"输入的前四个字节必须是 DEMO。比较失败时函数立即返回 -1。","assessment":"按小端字节序读取常量，得到 DEMO。","hypothesis":"文件格式检查","state":"supported","evidence":[${if(op=="decompile")1 else c.steps.size}],"payload":"{\"text\":\"Review\",\"scope\":\"function\"}"}"""
                             )
                         )
                     }
                     kotlinx.coroutines.runBlocking { c.run(test) }
                     check(c.state == "finish" && c.steps.last().snapshot.isNotEmpty())
                     check(f.comment == "Review")
+                    val codeIndex = c.steps.indexOfLast { it.d.op == "decompile" }
+                    val lesson = checkNotNull(c.steps.lesson(codeIndex))
+                    check(
+                        lesson.excerpt.contains("0x4f4d4544") && lesson.conclusion.contains("DEMO")
+                    )
+                    check(lesson.step.offsetAddress.isNotEmpty())
+                    desk.guide.restore(codeIndex)
+                    check(desk.guide.frame?.symbol?.contains("inspect_header") == true)
+                    val spot=checkNotNull(desk.guide.frame?.target)
+                    check(desk.bridge.address(spot)!=address && shell.location==spot)
+                    val chosen=c.session
+                    val selection=c.sessions.single{it.id==chosen}
+                    c.resume(Session("","","ready"))
+                    check(codeIndex !in c.visibleIndices && "0x4f4d4544" !in c.context(4096))
+                    c.resume(selection)
+                    check(codeIndex in c.visibleIndices)
+                    desk.guide.restore(codeIndex)
+                    val evidence=evidenceGraph(c.steps,"all")
+                    val positions=evidence.positions(evidence.vertexSet().toList())
+                    check(positions.size==evidence.vertexSet().size && positions.values.toSet().size==positions.size)
+                    check(evidence.relations.values.any{it=="supports"})
+                    Host.edt {
+                        pages.take(5).forEach{shell.goto(it);check(c.session==chosen)}
+                        shell.goto("browser")
+                    }
+                    println("SESSION & GRAPH OK")
+                    shell.preview("Walkthrough", 360, 870) { shell.controls() }
+                    shell.preview("Navigation", 240, 870) { shell.navigation() }
+                    shell.preview("EvidenceMap", 975, 708) { shell.analysisGraph() }
+                    println("GUIDE OK " + desk.guide.frame?.target)
                     check(evidenceGraph(c.steps, "supported").edgeSet().isNotEmpty())
                     check(shell.markdown(c.steps).contains("[#1](#step-1)"))
                     println("PIPELINE OK")
@@ -358,6 +415,14 @@ class Launcher : GhidraLaunchable {
                     val h = desk.history
                     h.manual(true)
                     check(desk.ctrl.steps.size >= 2)
+                    val prior=desk.ctrl.steps.indexOfLast{it.d.op=="decompile"}
+                    if(prior>=0){
+                        h.seek(prior)
+                        val replay=checkNotNull(desk.guide.frame)
+                        check(replay.lesson.number==prior+1 && replay.target==shell.location)
+                        check(replay.lesson.excerpt.contains("0x4f4d4544"))
+                        println("GUIDED REPLAY OK")
+                    }
                     h.seek(0)
                     check(
                         !host.active.canSave() &&
