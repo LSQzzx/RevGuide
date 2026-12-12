@@ -9,3 +9,4 @@ if [[ ! -f $zip ]]; then
 fi
 echo "b62e81a0390618466c019c60d8c2f796ced2509c4c1aea4a37644a77272cf99d  $zip" | shasum -a 256 -c -
 unzip -oq "$zip" -d .deps
+scripts/native
