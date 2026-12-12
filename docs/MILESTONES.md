@@ -9,3 +9,5 @@
 - M3 · v0.4.0 — feat(agent): run structured model actions continuously with pause and step. 1201 actions, pause, single step, local llama-server decompile and finish. Model conclusions remain hypotheses.
 
 - M4 · v0.5.0 — feat(bridge): validate annotated signatures and structures in program transactions. Verified DemoHeader offsets, typed parameter, rename, comment conflict rollback and real re-decompilation.
+
+- M5 · v0.6.0 — feat(memory): persist task state and compact searchable evidence. Reopened 1010 SQLite steps, exact evidence recall and pause recovery passed. Local model re-test identified DEMO.

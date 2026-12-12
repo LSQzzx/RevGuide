@@ -183,6 +183,15 @@ class Shell(val host:Host,val home:File) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
             Text(t(page),fontSize=23.sp,fontWeight=FontWeight.Bold)
             when(page){
+                "sessions"->{
+                    val ctrl=desk.ctrl
+                    Text(ctrl.profile["model"]+"  ·  "+ctrl.steps.sumOf{it.d.input+it.d.output}+" tokens  ·  USD %.4f".format(ctrl.steps.sumOf{it.cost}))
+                    TextButton({if(!desk.busy)ctrl.resume(Session("","","ready"))}){Text("＋ "+t("new"))}
+                    ctrl.sessions.forEach{session->
+                        item(t(session.state)+"  ·  "+session.goal,ctrl.session==session.id){if(!desk.busy)ctrl.resume(session)}
+                    }
+                    if(ctrl.sessions.isEmpty()) Text(t("noData"))
+                }
                 "settings"->{settings();providerSettings()}
                 "overview","search"->{
                     if(page=="overview")card(sample,desk.info.ifBlank{t("open")})
