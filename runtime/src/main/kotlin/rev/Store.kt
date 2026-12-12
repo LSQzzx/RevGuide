@@ -32,6 +32,9 @@ class Store(val home: File) : AutoCloseable {
         )
         exec("CREATE TABLE IF NOT EXISTS pending(branch TEXT PRIMARY KEY, detail TEXT)")
         exec("CREATE TABLE IF NOT EXISTS ancestry(branch TEXT PRIMARY KEY,parent TEXT,seq INT)")
+        exec(
+            "CREATE TABLE IF NOT EXISTS usage_total(branch TEXT, session TEXT, inp INTEGER,outp INTEGER,cached INTEGER,usd REAL,missing INTEGER,PRIMARY KEY(branch,session))"
+        )
         exec("UPDATE sessions SET state='paused' WHERE state='working'")
         exec(
             "CREATE TABLE IF NOT EXISTS branches(id TEXT PRIMARY KEY,sample TEXT,file TEXT,name TEXT,path TEXT,UNIQUE(sample,name))"
@@ -86,7 +89,7 @@ class Store(val home: File) : AutoCloseable {
                 it.getString("result"),
                 it.getString("snap"),
                 it.getString("session"),
-                it.getDouble("cost"),
+                it.getDouble("cost").takeUnless { _ -> it.wasNull() },
             )
         }
 
@@ -119,6 +122,49 @@ class Store(val home: File) : AutoCloseable {
             goal,
             state,
         )
+
+    fun usage(branch: String, session: String): Usage {
+        val existing =
+            query(
+                    "SELECT inp,outp,cached,usd,missing FROM usage_total WHERE branch=? AND session=?",
+                    branch,
+                    session,
+                ) {
+                    Usage(
+                        it.getLong(1),
+                        it.getLong(2),
+                        it.getLong(3),
+                        it.getDouble(4),
+                        it.getInt(5),
+                    )
+                }
+                .firstOrNull()
+        // Pre-upgrade steps did not distinguish absent prices from free requests.
+        return existing
+            ?: query(
+                    "SELECT sum(inp),sum(outp),sum(cost),sum(CASE WHEN (inp+outp)>0 AND coalesce(cost,0)=0 THEN 1 ELSE 0 END) FROM steps WHERE branch=? AND session=?",
+                    branch,
+                    session,
+                ) {
+                    Usage(it.getLong(1), it.getLong(2), 0, it.getDouble(3), it.getInt(4))
+                }
+                .single()
+    }
+
+    fun charge(branch: String, session: String, delta: Usage) = transaction {
+        val total = usage(branch, session) + delta
+        exec(
+            "INSERT OR REPLACE INTO usage_total VALUES(?,?,?,?,?,?,?)",
+            branch,
+            session,
+            total.input,
+            total.output,
+            total.cached,
+            total.usd,
+            total.missing,
+        )
+        total
+    }
 
     override fun close() = db.close()
 }
