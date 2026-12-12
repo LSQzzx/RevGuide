@@ -9,3 +9,5 @@
 - v0.4.0 · feat(agent): run structured model actions continuously with pause and step
 
 - v0.5.0 · feat(bridge): validate annotated signatures and structures in program transactions
+
+- v0.6.0 · feat(memory): persist task state and compact searchable evidence

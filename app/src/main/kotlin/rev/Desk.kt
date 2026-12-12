@@ -43,8 +43,8 @@ class Desk(val ui:Shell) {
         saveProgram()
         val domain=requireNotNull(host.project.projectData.getFile(b.path))
         host.open(domain,false)
-        ctrl.reset()
         current=b
+        ctrl.load()
         branches=store.branches()
         ui.prefs["current"]=b.id
         ui.sample=b.file
@@ -54,7 +54,7 @@ class Desk(val ui:Shell) {
         val addr=results.firstOrNull{it.substringAfter("  ").contains("main")}?:results.firstOrNull()
         addr?.let{bridge.focus(it.substringBefore(" "))}
         Host.edt { ui.goto("browser");ui.save() }
-        ui.status=""
+        if(ui.status!=ui.t("recovered"))ui.status=""
     }
     fun shutdown(){
         if(closing)return

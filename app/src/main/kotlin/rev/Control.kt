@@ -19,14 +19,43 @@ class Control(val desk:Desk) {
     var engine=Agent()
     var state by mutableStateOf("ready")
     var profile by mutableStateOf(Profile.from(ui.prefs))
+    var session by mutableStateOf("")
+    var sessions by mutableStateOf(listOf<Session>())
+    val branch get()=requireNotNull(desk.current).id
+    val store=desk.store
+    var memory=Memory()
+    fun resume(s:Session){
+        session=s.id;goal=s.goal;state=s.state;input=""
+        memory=Memory()
+    }
+    fun load(){
+        reset()
+        steps.addAll(store.history(branch))
+        sessions=store.sessions(branch)
+        sessions.firstOrNull()?.let(::resume)
+        if(store.query("SELECT detail FROM pending WHERE branch=?",branch){it.getString(1)}.isNotEmpty()){
+            ui.status=ui.t("recovered");state="paused"
+        }
+    }
+    fun persist(){
+        if(session.isNotEmpty()){
+            store.session(branch,session,goal,state)
+            sessions=store.sessions(branch)
+        }
+    }
+    fun record(s:Step){
+        store.append(branch,steps.size+1,s)
+        steps.add(s)
+    }
     fun reset(){
+        sessions=emptyList();session="";memory=Memory()
         steps.clear();goal="";input="";state="ready"
     }
     fun start(single:Boolean=false){
         if(desk.busy || running || desk.current==null)return
         if(profile["model"].isBlank()){ui.goto("settings");return}
         if(input.isNotBlank()){
-            if(state in listOf("finish","stopped"))goal=""
+            if(state in listOf("finish","stopped")){session="";goal=""}
             goal=(goal+"\n"+input).trim()
             input=""
         }
@@ -40,17 +69,15 @@ class Control(val desk:Desk) {
             }finally{
                 running=false
                 if(state=="working")state=if(engine.stopped)"stopped" else "paused"
+                persist()
             }
         }
     }
-    fun context():String {
-        val recent=steps.takeLast(12).mapIndexed{i,s->
-            "#${steps.size-minOf(12,steps.size)+i+1} ${s.d.op} ${s.d.at} ${s.d.assessment}\n${s.result.take(2500)}"
-        }.joinToString("\n")
-        return "Goal: $goal\n${desk.info}\nCursor: ${ui.location}\nValid evidence IDs: ${if(steps.isEmpty())"none, use []" else "1..${steps.size}"}\nResults:\n"+recent.takeLast(profile.context-profile.output-1024)
-    }
+    fun context()=memory.prompt(goal,desk.info,ui.location,steps,(profile.context-profile.output-1024).coerceAtLeast(512))
     suspend fun run(model:Model,single:Boolean=false) {
+        if(session.isBlank())session=uid()
         state="working"
+        persist()
         var revision=desk.bridge.p.modificationNumber
         engine.run(model,{revision=desk.bridge.p.modificationNumber;context()},single){raw->
             val refs=(raw.args["evidence"] as? JsonArray).orEmpty().map{it.jsonPrimitive.int}
@@ -58,22 +85,26 @@ class Control(val desk:Desk) {
             val d=raw.copy(args=JsonObject(raw.args+("evidence" to JsonArray(valid.map(::JsonPrimitive)))))
             if(d.op in writes)require(valid.isNotEmpty() && valid.size==refs.size){"Unknown evidence"}
             val result=try {
+                if(d.op in writes) store.exec("INSERT OR REPLACE INTO pending VALUES(?,?)",branch,d.args.toString())
                 if(d.at.isNotBlank()) {desk.bridge.focus(d.at)}
                 when(d.op){
                     in writes->desk.bridge.write(d,revision).also{desk.saveProgram()}
                     "finish"->d.assessment
                     "navigate"->desk.bridge.read("listing",d.at)
-                    "recall"->steps.filter{it.result.contains(d.query,true)||it.d.at==d.query}.takeLast(4).joinToString("\n"){it.result.take(1600)}
+                    "recall"->memory.recall(steps,d.query,d.offset)
                     else->desk.bridge.read(d.op,d.at,d.query,d.offset)
                 }
             } catch(e:Exception){"Error: "+e.message}
             val cost=(d.input*(profile["costIn"].toDoubleOrNull()?:0.0)+d.output*(profile["costOut"].toDoubleOrNull()?:0.0))/1e6
-            steps.add(Step(d,result,cost=cost))
+            val step=Step(d,result,session=session,cost=cost)
+            record(step)
+            memory.observe(step)
+            if(memory.repeats>=4){engine.paused=true;ui.status=ui.t("repeated")}
             if(d.op in writes && result.startsWith("Error:")){
                 engine.paused=true
                 ui.status=result
             }
-            if(d.op=="finish")state="finish"
+            if(d.op=="finish"){state="finish";persist()}
             result
         }
     }
@@ -127,6 +158,7 @@ class Control(val desk:Desk) {
         Text(t("agent"),fontWeight=androidx.compose.ui.text.font.FontWeight.Bold)
         Text("● "+t(ctrl.state)+"    "+ctrl.profile["model"],color=if(ctrl.running)green else accent,fontSize=13.sp)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){
+            if(ctrl.goal.isNotEmpty())Text(ctrl.goal.takeLast(180),fontSize=13.sp)
             if(status.isNotEmpty())Text(status,color=gold,fontSize=13.sp)
             if(sample.isBlank())card(t("ready"),t("open"))
             else if(steps.isEmpty())card(t("goal"),t("providerHelp"))

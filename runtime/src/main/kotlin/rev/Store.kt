@@ -6,10 +6,16 @@ import java.util.UUID
 
 fun uid()=UUID.randomUUID().toString()
 data class Branch(val id:String,val sample:String,val file:String,val name:String,val path:String)
+data class Session(val id:String,val goal:String,val state:String)
 class Store(val home:File):AutoCloseable {
     private val db=org.sqlite.JDBC().connect("jdbc:sqlite:"+File(home,"workspace.sqlite"),java.util.Properties())
     init {
         db.createStatement().use{it.execute("PRAGMA journal_mode=WAL")}
+        exec("CREATE TABLE IF NOT EXISTS steps(branch TEXT,seq INTEGER,args TEXT,result TEXT,snap TEXT,session TEXT,inp INT,outp INT,cost REAL,PRIMARY KEY(branch,seq))")
+        exec("CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY,branch TEXT,goal TEXT,state TEXT)")
+        exec("CREATE TABLE IF NOT EXISTS pending(branch TEXT PRIMARY KEY, detail TEXT)")
+        exec("CREATE TABLE IF NOT EXISTS ancestry(branch TEXT PRIMARY KEY,parent TEXT,seq INT)")
+        exec("UPDATE sessions SET state='paused' WHERE state='working'")
         exec("CREATE TABLE IF NOT EXISTS branches(id TEXT PRIMARY KEY,sample TEXT,file TEXT,name TEXT,path TEXT,UNIQUE(sample,name))")
     }
     @Synchronized fun exec(sql:String,vararg values:Any?):Int=db.prepareStatement(sql).use{ s->
@@ -24,5 +30,26 @@ class Store(val home:File):AutoCloseable {
         Branch(it.getString(1),it.getString(2),it.getString(3),it.getString(4),it.getString(5))
     }
     fun add(b:Branch)=exec("INSERT INTO branches VALUES(?,?,?,?,?)",b.id,b.sample,b.file,b.name,b.path)
+
+    @Synchronized fun <T> transaction(block:()->T):T {
+        db.autoCommit=false
+        try {return block().also{db.commit()}}
+        catch(t:Throwable){db.rollback();throw t}
+        finally {db.autoCommit=true}
+    }
+    fun history(id:String)=query("SELECT * FROM steps WHERE branch=? ORDER BY seq",id){
+        Step(Decision(obj(it.getString("args")),it.getInt("inp"),it.getInt("outp")),it.getString("result"),
+            it.getString("snap"),it.getString("session"),it.getDouble("cost"))
+    }
+    fun append(id:String,n:Int,s:Step)=transaction{
+        exec("INSERT INTO steps VALUES(?,?,?,?,?,?,?,?,?)",id,n,s.d.args.toString(),s.result,s.snapshot,s.session,s.d.input,s.d.output,s.cost)
+        exec("DELETE FROM pending WHERE branch=?",id)
+    }
+    fun sessions(id:String)=query("SELECT * FROM sessions WHERE branch=? ORDER BY rowid DESC",id){
+        Session(it.getString("id"),it.getString("goal"),it.getString("state"))
+    }
+    fun session(branch:String,id:String,goal:String,state:String)=exec(
+        "INSERT INTO sessions VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET goal=excluded.goal,state=excluded.state",id,branch,goal,state)
+
     override fun close()=db.close()
 }
