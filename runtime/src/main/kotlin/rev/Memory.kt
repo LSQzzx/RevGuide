@@ -86,13 +86,14 @@ class Memory {
         location: String,
         steps: List<Step>,
         budget: Int,
+        visible: Set<Int>? = null,
     ): String {
         require(budget >= 128)
         val warn =
             if (repeats >= 2) "Repeated action with no new evidence. Change approach or finish."
             else ""
         val header =
-            "Goal: ${Tokens.prefix(goal,budget/5)}\n${Tokens.prefix(info,budget/6)}\nCursor: $location\nEvidence IDs: ${if(steps.isEmpty())"none, use []" else "1..${steps.size}"}\n$warn\n"
+            "Goal: ${Tokens.prefix(goal,budget/5)}\n${Tokens.prefix(info,budget/6)}\nCursor: $location\nEvidence IDs: cite only # numbers shown below. Latest visible result: ${(visible?.maxOrNull()?:steps.lastIndex)+1}.\n$warn\n"
         var free = (budget - count(header) - 8).coerceAtLeast(0)
         val recent = ArrayDeque<String>()
         val older = StringBuilder()
@@ -100,7 +101,9 @@ class Memory {
         fun add(i: Int, allowance: Int, old: Boolean, from: Int = 0): Boolean {
             if (i in picked || allowance < 80) return false
             val s = steps[i]
-            val title = "#${i+1} ${s.d.op} ${s.d.at} ${Tokens.prefix(s.d.assessment,allowance/6)}\n"
+            val question = Tokens.prefix(s.d.objective, allowance / 12)
+            val prior = Tokens.prefix(s.d.assessment, allowance / 12)
+            val title = "#${i+1} ${s.d.op} ${s.d.at} question=$question prior=$prior\nResult:\n"
             val room = allowance - count(title) - 4
             if (room < 60) return false
             val line =
@@ -117,12 +120,15 @@ class Memory {
         }
         // Reserve a quarter for older cited or matching evidence before using spare space.
         var left = free * 3 / 4
+        var boundary = steps.size
         for (i in steps.indices.reversed()) {
+            if (visible != null && i !in visible) continue
             val before = free
             if (!add(i, left, false)) break
+            boundary = i
             left -= before - free
         }
-        val last = steps.lastOrNull()?.d
+        val last = steps.getOrNull(visible?.maxOrNull() ?: steps.lastIndex)?.d
         val refs =
             (last?.args?.get("evidence") as? JsonArray).orEmpty().mapNotNull {
                 it.plain()?.toIntOrNull()?.minus(1)
@@ -136,12 +142,12 @@ class Memory {
                 .filterNotNull()
                 .filter { it.length >= 2 }
                 .distinct()
-        val boundary = steps.size - recent.size
-        for (i in refs) if (i in 0 until boundary) add(i, free / 2, true)
+        for (i in refs) if (i in 0 until boundary && (visible == null || i in visible))
+            add(i, free / 2, true)
         for (i in boundary - 1 downTo 0) {
             if (free < 120) break
             val s = steps[i]
-            if (i in picked) continue
+            if (i in picked || (visible != null && i !in visible)) continue
             val match =
                 terms.firstNotNullOfOrNull { term ->
                     s.result.indexOf(term, ignoreCase = true).takeIf { it >= 0 }
@@ -153,7 +159,7 @@ class Memory {
         }
         for (i in boundary - 1 downTo 0) {
             if (free < 24) break
-            if (i in picked) continue
+            if (i in picked || (visible != null && i !in visible)) continue
             val d = steps[i].d
             if (d.assessment.isNotBlank() || d.op in writes) {
                 val summary =
@@ -183,9 +189,12 @@ class Memory {
         offset: Int,
         source: Int? = null,
         budget: Int = 8192,
+        visible: Set<Int>? = null,
     ): String {
         if (source != null) {
-            require(source in 1..steps.size) { "Unknown source step" }
+            require(source in 1..steps.size && (visible == null || source - 1 in visible)) {
+                "Unknown source step"
+            }
             val s = steps[source - 1]
             return page(result(s), source, offset, budget)
         }
@@ -193,6 +202,7 @@ class Memory {
             steps
                 .withIndex()
                 .asSequence()
+                .filter { visible == null || it.index in visible }
                 .filter { (_, s) ->
                     s.result.contains(query, true) || s.d.args.toString().contains(query, true)
                 }
