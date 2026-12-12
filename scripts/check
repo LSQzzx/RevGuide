@@ -1,8 +1,13 @@
 #!/bin/bash
-set -eu
+set -euo pipefail
 cd "$(dirname "$0")/.."
 export JAVA_HOME=$(/usr/libexec/java_home -v 21)
 scripts/fixtures
-./gradlew test :app:stage
-export REV_FORMATS=1 REV_PIPELINE=1 REV_EDITS=1
-scripts/smoke
+./gradlew test
+scripts/build
+export REV_FORMATS=1 REV_PIPELINE=1 REV_EDITS=1 SKIP_BUILD=1
+export JAVA_TOOL_OPTIONS="-Drev.home=$(mktemp -d /tmp/revguide.XXXXXX)"
+scripts/run --smoke "$PWD/build/demo" | tee build/check.log
+grep -q 'SMOKE OK' build/check.log
+scripts/run --smoke --resume | tee build/restart.log
+grep -q 'RESTART OK' build/restart.log
