@@ -55,7 +55,14 @@ class Bridge(val host:Host,onLocation:(String)->Unit) {
         return when(op){
             "program"->describe()
             "functions"->functions(query,offset).joinToString("\n")
-            "decompile"->host.decompile(function(at))
+            "decompile"->{
+                val code=host.decompile(function(at))
+                val literals=Regex("0x[0-9a-fA-F]{8}\\b").findAll(code).map{it.value}.distinct().mapNotNull{hex->
+                    val bytes=hex.drop(2).chunked(2).map{it.toInt(16)}
+                    if(bytes.all{it in 32..126}) hex+" = "+(if(q.language.isBigEndian)bytes else bytes.reversed()).map{it.toChar()}.joinToString("") else null
+                }.toList()
+                code+if(literals.isEmpty())"" else "\nASCII (program byte order): "+literals.joinToString()
+            }
             "calls"->function(at).let{f->
                 "Callers\n"+f.getCallingFunctions(Host.MON).joinToString("\n",transform=::row)+
                 "\nCallees\n"+f.getCalledFunctions(Host.MON).joinToString("\n",transform=::row)

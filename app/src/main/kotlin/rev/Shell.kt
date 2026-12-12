@@ -80,15 +80,8 @@ class Shell(val host:Host,val home:File) {
             (ui as BasicSplitPaneUI).divider.border=null
             resizeWeight=if(id=="left")0.0 else 1.0
             minimumSize=Dimension(0,0)
-            javax.swing.Timer(when(id){"left"->250;"right"->450;else->600}) {
-                val len=if(vertical)height else width
-                val w=prefs.getProperty(id)?.toIntOrNull()?:size
-                dividerLocation=if(id=="left")w else (len-w-dividerSize).coerceAtLeast(0)
-                addPropertyChangeListener(JSplitPane.DIVIDER_LOCATION_PROPERTY) {
-                    val n=if(vertical)height else width
-                    prefs[id]=(if(id=="left")dividerLocation else n-dividerSize-dividerLocation).toString()
-                }
-            }.apply {isRepeats=false;start()}
+            name=id
+            putClientProperty("initial",prefs.getProperty(id)?.toIntOrNull()?:size)
         }
         return split
     }
@@ -111,12 +104,28 @@ class Shell(val host:Host,val home:File) {
             add(cards)
         }
         bottom=split("bottom",stage,compose { timeline() },110,true)
-        right=split("right",bottom,compose { agentPanel() },315)
+        right=split("right",bottom,compose { controls() },315)
         left=split("left",compose { sidebar() },right,218)
         host.browser.add(compose { rail() }.apply{preferredSize=Dimension(54,430)},BorderLayout.WEST)
         host.browser.add(left)
         frame.minimumSize=Dimension(980,660)
         host.show()
+        SwingUtilities.invokeLater {
+            frame.validate()
+            listOf(left,right,bottom).forEach{split->
+                with(split){
+                    val w=getClientProperty("initial") as Int
+                    val len=if(this===bottom)height else width
+                    dividerLocation=if(this===left)w else (len-w-dividerSize).coerceAtLeast(0)
+                    doLayout()
+                    validate()
+                    addPropertyChangeListener(JSplitPane.DIVIDER_LOCATION_PROPERTY) {
+                        val n=if(this===bottom)height else width
+                        prefs[name]=(if(this===left)dividerLocation else n-dividerSize-dividerLocation).toString()
+                    }
+                }
+            }
+        }
     }
     @Composable fun rail(){
         Column(Modifier.fillMaxSize().background(if(dark) Color(0xff171c23) else panel).padding(top=10.dp),horizontalAlignment=Alignment.CenterHorizontally){
@@ -174,7 +183,7 @@ class Shell(val host:Host,val home:File) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
             Text(t(page),fontSize=23.sp,fontWeight=FontWeight.Bold)
             when(page){
-                "settings"->settings()
+                "settings"->{settings();providerSettings()}
                 "overview","search"->{
                     if(page=="overview")card(sample,desk.info.ifBlank{t("open")})
                     if(sample.isNotEmpty()){
@@ -191,15 +200,6 @@ class Shell(val host:Host,val home:File) {
                 }
                 else->Text(if(sample.isBlank())t("open") else t("noData"))
             }
-        }
-    }
-    @Composable fun agentPanel(){
-        Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
-            Text(t("agent"),fontWeight=FontWeight.Bold)
-            if(status.isNotEmpty()) Text(status,color=gold)
-            if(sample.isBlank())card(t("ready"),t("open"))
-            Spacer(Modifier.weight(1f))
-            TextButton({goto("settings")}) { Text(t("settings")) }
         }
     }
     @Composable fun timeline(){

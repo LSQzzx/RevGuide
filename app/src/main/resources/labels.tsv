@@ -37,3 +37,21 @@ branch|New branch|新建分支
 functions|Functions|函数
 address|Address or function name|地址或函数名
 working|Working…|处理中…
+provider|Provider|服务名称
+url|Base URL|服务地址
+model|Model ID|模型名称
+temperature|Temperature|温度
+context|Context tokens|上下文容量
+output|Response tokens|单次响应长度
+timeout|Timeout (s)|请求超时（秒）
+retry|Retries|网络重试次数
+costIn|Input USD / 1M tokens|每百万输入 Token 美元单价
+costOut|Output USD / 1M tokens|每百万输出 Token 美元单价
+key|API key · blank keeps existing key|API 密钥 · 留空保留原值
+forget|Remove key|删除密钥
+new|New|新建
+test|Test connection|测试连接
+providerHelp|Run sends selected program excerpts and analysis history to the configured provider. AI changes are saved to this branch.|运行时会向已配置的服务发送相关程序片段和分析历史。AI 修改将自动保存到当前分支。
+finish|Completed|已完成
+paused|Paused|已暂停
+stopped|Stopped|已停止
