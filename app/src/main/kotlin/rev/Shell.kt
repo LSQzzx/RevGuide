@@ -158,6 +158,9 @@ class Shell(val host:Host,val home:File) {
             pages.take(5).forEach { id->item(t(id),page==id){goto(id)} }
             Spacer(Modifier.height(22.dp))
             Text(t("hyp"),Modifier.padding(10.dp),fontWeight=FontWeight.Bold,fontSize=14.sp)
+            desk.ctrl.steps.take(desk.history.index+1).hypotheses().forEach{(title,v)->
+                item("●  "+title,color=phaseColor(v.value.phase)){jump(v.index)}
+            }
         }
     }
     @Composable fun card(title:String,body:String){
@@ -180,6 +183,8 @@ class Shell(val host:Host,val home:File) {
         }
     }
     @Composable fun content(){
+        if(page=="graph"){analysisGraph();return}
+        if(page=="report"){report();return}
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
             Text(t(page),fontSize=23.sp,fontWeight=FontWeight.Bold)
             when(page){

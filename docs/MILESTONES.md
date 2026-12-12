@@ -13,3 +13,5 @@
 - M5 · v0.6.0 — feat(memory): persist task state and compact searchable evidence. Reopened 1010 SQLite steps, exact evidence recall and pause recovery passed. Local model re-test identified DEMO.
 
 - M6 · v0.7.0 — feat(history): snapshot database edits and fork immutable playback. Restored pre-edit immutable Program, forked writable branch without DemoHeader and re-opened edited original.
+
+- M7 · v0.8.0 — feat(insights): explore call and evidence graphs and export linked reports. Exercised graph construction on imported Program, opened live pages and checked report anchors.

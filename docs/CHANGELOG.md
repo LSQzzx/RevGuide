@@ -13,3 +13,5 @@
 - v0.6.0 · feat(memory): persist task state and compact searchable evidence
 
 - v0.7.0 · feat(history): snapshot database edits and fork immutable playback
+
+- v0.8.0 · feat(insights): explore call and evidence graphs and export linked reports
