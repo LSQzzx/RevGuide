@@ -5,3 +5,5 @@
 - M1 · v0.2.0 — feat(ui): mount localized Compose panes around native Docking pages. Smoke tested page switching and panel sizes. Reviewed macOS screenshot.
 
 - M2 · v0.3.0 — feat(bridge): persist sample catalog and navigate native evidence. Compiled and switched between Mach-O, Android SO, ELF and PE fixtures, returned to original program and verified listing event.
+
+- M3 · v0.4.0 — feat(agent): run structured model actions continuously with pause and step. 1201 actions, pause, single step, local llama-server decompile and finish. Model conclusions remain hypotheses.

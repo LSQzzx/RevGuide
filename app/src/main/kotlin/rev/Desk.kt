@@ -17,6 +17,7 @@ class Desk(val ui:Shell) {
     var current by mutableStateOf<Branch?>(null)
     var info by mutableStateOf("")
     var results by mutableStateOf(listOf<String>())
+    val ctrl=Control(this)
     var closing=false
     fun work(block:suspend ()->Unit){
         if(busy || closing)return
@@ -42,6 +43,7 @@ class Desk(val ui:Shell) {
         saveProgram()
         val domain=requireNotNull(host.project.projectData.getFile(b.path))
         host.open(domain,false)
+        ctrl.reset()
         current=b
         branches=store.branches()
         ui.prefs["current"]=b.id
@@ -56,6 +58,7 @@ class Desk(val ui:Shell) {
     }
     fun shutdown(){
         if(closing)return
+        ctrl.engine.stopped=true
         closing=true
         scope.launch{
             try {

@@ -5,3 +5,5 @@
 - v0.2.0 · feat(ui): mount localized Compose panes around native Docking pages
 
 - v0.3.0 · feat(bridge): persist sample catalog and navigate native evidence
+
+- v0.4.0 · feat(agent): run structured model actions continuously with pause and step

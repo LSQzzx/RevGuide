@@ -37,6 +37,18 @@ class Launcher : GhidraLaunchable {
                 desk.bridge.focus(f.entryPoint.toString())
                 check(desk.bridge.read("listing",f.entryPoint.toString()).isNotBlank())
                 check(shell.location.contains(f.entryPoint.toString()))
+                if(System.getenv("REV_MODEL")!=null) {
+                    val ctrl=desk.ctrl
+                    ctrl.profile=Profile("test",Profile.defaults+mapOf("url" to "http://127.0.0.1:18851/v1","model" to "revtest","context" to "4096","output" to "512"))
+                    ctrl.goal="Read decompile at ${f.entryPoint}, then finish with a brief description of what it checks."
+                    kotlinx.coroutines.runBlocking {
+                        kotlinx.coroutines.withTimeout(240000){
+                            OpenModel(ctrl.profile,"",false).use{ctrl.run(it)}
+                        }
+                    }
+                    println("MODEL "+ctrl.steps.map{it.d.op+" "+it.d.assessment})
+                    check(ctrl.steps.any{it.d.op=="decompile" && it.result.contains("return")} && ctrl.state=="finish")
+                }
                 val address=f.entryPoint
                 Thread.sleep(750)
                 Host.edt {
@@ -53,6 +65,7 @@ class Launcher : GhidraLaunchable {
                     pages.forEach { shell.goto(it) }
                     shell.goto("browser")
                     check(host.browser.isShowing && shell.left.dividerLocation>0)
+                    println("PANELS "+listOf(shell.left.leftComponent.size,shell.right.rightComponent.size,shell.bottom.bottomComponent.size))
                     check(shell.right.rightComponent.width>200 && shell.bottom.bottomComponent.height>75)
                 }
                 Thread.sleep(800)
