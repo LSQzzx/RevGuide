@@ -104,6 +104,12 @@ class Launcher : GhidraLaunchable {
                     check(host.active.functionManager.getFunctionAt(address).name=="check_demo_header")
                     println("BRANCH OK")
                 }
+                check(desk.bridge.neighbors(address.toString()).vertexSet().isNotEmpty())
+                check(shell.markdown(desk.ctrl.steps).contains("id=\"step-1\""))
+                for(id in listOf("graph","report","settings","sessions","browser")){
+                    Host.edt { shell.goto(id) }
+                    Thread.sleep(300)
+                }
                 val snap=File(home,"test.gzf")
                 host.pack(snap)
                 val copy=host.restore(snap,"copy"+System.nanoTime())

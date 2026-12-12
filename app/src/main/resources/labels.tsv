@@ -61,3 +61,14 @@ manual|Manual edit|手工修改
 branches|Branches|分支
 rename|Rename|重命名
 delete|Delete branch|删除分支
+calls|Function calls|函数调用
+expand|Explore neighbors|展开关联
+all|All|全部
+pending|Pending|待验证
+supported|Supported|有证据支持
+rejected|Rejected|已否定
+revised|Revised|已修正
+export|Export Markdown|导出 Markdown
+replace|Replace file|替换文件
+objective|Objective|分析目的
+assessment|Assessment|当前判断
