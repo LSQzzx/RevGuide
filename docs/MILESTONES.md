@@ -25,3 +25,5 @@
 - v1.1.1 · Model reply recovery and untyped data reads. Local HTTP fixtures reproduce missing tool calls, missing addresses, and a corrected response without duplicate actions. Added independent app staging for live updates.
 
 - v1.2.0 · Verified live local gateway discovery without inference, mock HTTP request parameters, retry accounting, multilingual evidence paging, native Dock artwork and restart. The original sample history remains intact.
+
+- v1.2.1 · Verified day → night → day rendering and a second JVM restoring the dark preference. Program identity, address, panel geometry and Dock artwork are checked by the desktop smoke test.
