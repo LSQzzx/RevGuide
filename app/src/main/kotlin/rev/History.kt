@@ -32,10 +32,9 @@ class History(val desk: Desk) {
         get() = cursor < 0
 
     val index
-        get() = if (preview >= 0) preview else if (live) ctrl.steps.lastIndex else cursor
-
-    val snapshot
-        get() = ctrl.steps.getOrNull(index)?.snapshot.orEmpty()
+        get() =
+            if (preview >= 0) preview
+            else if (live) ctrl.visibleIndices.lastOrNull() ?: -1 else cursor
 
     private fun digest(file: File): String {
         val md = MessageDigest.getInstance("SHA-256")
@@ -108,6 +107,7 @@ class History(val desk: Desk) {
                 }
             )
         ctrl.record(Step(d, if (first) desk.info else p.undoName.orEmpty(), snapshot, ctrl.session))
+        desk.guide.restore(ctrl.steps.lastIndex, false)
     }
 
     fun loaded() {
@@ -143,7 +143,10 @@ class History(val desk: Desk) {
             }
     }
 
-    fun seek(i: Int) {
+    fun seek(i: Int, allowBranchCheckpoint: Boolean = false) {
+        require(allowBranchCheckpoint || i in ctrl.visibleIndices) {
+            "Step belongs to a different session"
+        }
         val step = ctrl.steps[i]
         if (live) manual()
         if (live || ctrl.steps[cursor].snapshot != step.snapshot) {
@@ -158,25 +161,28 @@ class History(val desk: Desk) {
         preview = -1
         desk.results = desk.bridge.functions()
         desk.info = desk.bridge.describe()
-        if (step.d.at.isNotBlank()) runCatching { desk.bridge.focus(step.d.at) }
+        desk.guide.restore(i)
     }
 
     fun fork(name: String) {
         if (live) manual()
+        val base = if (live) ctrl.steps.lastIndex else cursor
+        val originalSnapshot = ctrl.steps[base].snapshot
         val b = desk.current!!
         val id = uid()
         require(
             name.isNotBlank() && desk.branches.none { it.sample == b.sample && it.name == name }
         )
-        val fork = Branch(id, b.sample, b.file, name, host.restore(checked(snapshot), id).pathname)
+        val fork =
+            Branch(id, b.sample, b.file, name, host.restore(checked(originalSnapshot), id).pathname)
         db.transaction {
             db.add(fork)
-            db.exec("INSERT INTO ancestry VALUES(?,?,?)", id, b.id, index + 1)
+            db.exec("INSERT INTO ancestry VALUES(?,?,?)", id, b.id, base + 1)
             db.exec(
                 "INSERT INTO steps SELECT ?,seq,args,result,snap,session,inp,outp,cost FROM steps WHERE branch=? AND seq<=?",
                 id,
                 b.id,
-                index + 1,
+                base + 1,
             )
         }
         desk.select(fork)
@@ -252,11 +258,13 @@ fun Shell.timeline() {
     val h = desk.history
     val steps = desk.ctrl.steps
     val index = h.index
-    if (steps.isEmpty()) return
+    val visible = desk.ctrl.visibleIndices
+    if (steps.isEmpty() || visible.isEmpty()) return
+    val position = visible.indexOf(index).coerceAtLeast(0)
     val available = !desk.busy
     fun seek(i: Int) {
         h.replay = false
-        desk.work { h.seek(i.coerceIn(0, steps.lastIndex)) }
+        desk.work { h.seek(visible[i.coerceIn(0, visible.lastIndex)]) }
     }
     Column(
         Modifier.fillMaxSize().padding(horizontal = 14.dp),
@@ -266,20 +274,20 @@ fun Shell.timeline() {
             Glyph("timeline", 15, quiet)
             Text(t("timeline"), Modifier.padding(start = 7.dp), fontSize = 12.sp, color = quiet)
             Spacer(Modifier.weight(1f))
-            tool("prev", enabled = index > 0 && available) { seek(index - 1) }
-            tool(if (h.replay) "pause" else "play", enabled = available && steps.size > 1) {
+            tool("prev", enabled = position > 0 && available) { seek(position - 1) }
+            tool(if (h.replay) "pause" else "play", enabled = available && visible.size > 1) {
                 when {
                     h.replay -> h.replay = false
-                    h.live || index == steps.lastIndex ->
+                    h.live || position == visible.lastIndex ->
                         desk.work {
-                            h.seek(0)
+                            h.seek(visible.first())
                             h.replay = true
                         }
                     else -> h.replay = true
                 }
             }
-            tool("step", t("stepNext"), enabled = index < steps.lastIndex && available) {
-                seek(index + 1)
+            tool("step", t("stepNext"), enabled = position < visible.lastIndex && available) {
+                seek(position + 1)
             }
             Text(
                 (if (h.speed % 1f == 0f) h.speed.toInt().toString() else h.speed.toString()) + "×",
@@ -290,7 +298,7 @@ fun Shell.timeline() {
                 fontSize = 12.sp,
             )
             Spacer(Modifier.weight(1f))
-            Text("${index+1} / ${steps.size}", color = quiet, fontSize = 12.sp)
+            Text("${position+1} / ${visible.size}", color = quiet, fontSize = 12.sp)
             tool("branch", t("branch"), enabled = available) { fork() }
         }
         Row(Modifier.height(32.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -311,16 +319,16 @@ fun Shell.timeline() {
                 )
             }
             Slider(
-                index.toFloat(),
+                position.toFloat(),
                 {
                     h.replay = false
-                    h.preview = it.toInt().coerceIn(0, steps.lastIndex)
+                    h.preview = visible[it.toInt().coerceIn(0, visible.lastIndex)]
                 },
-                enabled = available && steps.size > 1,
-                valueRange = 0f..maxOf(1, steps.lastIndex).toFloat(),
-                onValueChangeFinished = { if (h.preview >= 0) seek(h.preview) },
+                enabled = available && visible.size > 1,
+                valueRange = 0f..maxOf(1, visible.lastIndex).toFloat(),
+                onValueChangeFinished = { if (h.preview >= 0) seek(visible.indexOf(h.preview)) },
                 modifier = Modifier.weight(1f).height(28.dp),
-                steps = if (steps.size in 3..50) steps.size - 2 else 0,
+                steps = if (visible.size in 3..50) visible.size - 2 else 0,
                 colors =
                     SliderDefaults.colors(
                         thumbColor = fg,
@@ -348,8 +356,15 @@ fun Shell.timeline() {
     }
     LaunchedEffect(h.replay, h.cursor, h.speed) {
         if (h.replay) {
-            kotlinx.coroutines.delay((1500 / h.speed).toLong())
-            if (h.cursor < steps.lastIndex && !desk.busy) desk.work { h.seek(h.cursor + 1) }
+            val lesson = steps.lesson(index)
+            val words =
+                listOf(lesson?.step?.d?.objective, lesson?.why, lesson?.conclusion).sumOf {
+                    it.orEmpty().length
+                }
+            val dwell = (1600 + words * 34).coerceAtMost(9000)
+            kotlinx.coroutines.delay((dwell / h.speed).toLong())
+            if (position < visible.lastIndex && !desk.busy)
+                desk.work { h.seek(visible[position + 1]) }
             else h.replay = false
         }
     }

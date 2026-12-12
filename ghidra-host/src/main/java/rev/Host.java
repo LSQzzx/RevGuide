@@ -147,11 +147,26 @@ public final class Host extends DefaultProjectManager {
         return root().createFolder(id).createFile("program",src,MON);
     }
     public String decompile(Function f) {
+        return decompile(f,null);
+    }
+    public String decompile(Function f, java.util.Map<String,String> lines) {
         var d = new DecompInterface();
         try {
             if (!d.openProgram(f.getProgram())) throw new IllegalStateException(d.getLastMessage());
             var result=d.decompileFunction(f,45,MON);
             if(!result.decompileCompleted()) throw new IllegalStateException(result.getErrorMessage());
+            if (lines!=null && result.getCCodeMarkup()!=null) {
+                for (var line : ghidra.app.decompiler.component.DecompilerUtils.toLines(result.getCCodeMarkup())) {
+                    var text=new StringBuilder();
+                    ghidra.program.model.address.Address anchor=null;
+                    for (var token : line.getAllTokens()) {
+                        text.append(token.getText());
+                        var address=token.getMinAddress();
+                        if (anchor==null && address!=null && f.getBody().contains(address)) anchor=address;
+                    }
+                    if (anchor!=null) lines.putIfAbsent(text.toString().trim(),anchor.toString(true));
+                }
+            }
             return result.getDecompiledFunction().getC();
         } finally { d.dispose(); }
     }

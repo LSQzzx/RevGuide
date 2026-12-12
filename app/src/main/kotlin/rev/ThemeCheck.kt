@@ -26,7 +26,7 @@ internal fun Shell.checkNativeTheme(expectedDark: Boolean) {
     }
     check(host.tool.getComponentProvider("Listing").isVisible)
     check(host.tool.getComponentProvider("Decompiler").isVisible)
-    val view = cards.getComponent(0)
+    val view = (cards.getComponent(0) as JPanel).getComponent(1)
     check(view.isShowing)
     val image = BufferedImage(view.width, view.height, BufferedImage.TYPE_INT_RGB)
     val g = image.createGraphics()

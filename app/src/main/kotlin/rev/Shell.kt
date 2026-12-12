@@ -284,7 +284,15 @@ class Shell(val host: Host, val home: File, val prefs: Properties) {
     fun mount() {
         val native = host.browser.getComponent(0)
         host.browser.remove(native)
-        cards.add(native, "browser")
+        val guidedBrowser =
+            JPanel(BorderLayout()).apply {
+                add(
+                    compose { guideBar() }.apply { preferredSize = Dimension(400, 66) },
+                    BorderLayout.NORTH,
+                )
+                add(native)
+            }
+        cards.add(guidedBrowser, "browser")
         val view = compose { content() }
         installDrop(view)
         cards.add(view, "page")
@@ -561,7 +569,7 @@ class Shell(val host: Host, val home: File, val prefs: Properties) {
                             t("budget") + "  ${ctrl.promptSize} / ${ctrl.promptLimit}",
                             color = quiet,
                         )
-                    TextButton({ if (!desk.busy) ctrl.resume(Session("", "", "ready")) }) {
+                    TextButton({ ctrl.chooseSession(Session("", "", "ready")) }) {
                         Text("＋ " + t("new"))
                     }
                     ctrl.sessions.forEach { session ->
@@ -569,7 +577,7 @@ class Shell(val host: Host, val home: File, val prefs: Properties) {
                             t(session.state) + "  ·  " + session.goal,
                             ctrl.session == session.id,
                         ) {
-                            if (!desk.busy) ctrl.resume(session)
+                            ctrl.chooseSession(session)
                         }
                     }
                     if (ctrl.sessions.isEmpty()) Text(t("noData"))

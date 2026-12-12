@@ -6,7 +6,6 @@ import androidx.compose.foundation.interaction.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
@@ -346,8 +345,7 @@ fun Shell.composer(homePage: Boolean, focus: FocusRequester = remember { FocusRe
 fun Shell.controls() {
     val ctrl = desk.ctrl
     val history = desk.history
-    val steps = ctrl.steps.take(history.index + 1)
-    val latest = steps.lastOrNull()
+    val stepCount = ctrl.visibleIndices.size
     Column(Modifier.fillMaxSize().padding(horizontal = 15.dp)) {
         Row(
             Modifier.height(48.dp).fillMaxWidth(),
@@ -369,22 +367,15 @@ fun Shell.controls() {
             tool("close", t("agent")) { toggle("right") }
         }
         val scroll = rememberScrollState()
-        LaunchedEffect(history.index, desk.current) { scroll.scrollTo(0) }
+        LaunchedEffect(history.index, desk.current, ctrl.session, desk.guide.frame?.phase) {
+            scroll.scrollTo(0)
+        }
         Column(
             Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = 4.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(15.dp),
         ) {
             if (status.isNotBlank()) Text(status, color = warn, fontSize = 13.sp)
-            if (ctrl.goal.isNotEmpty())
-                Text(
-                    ctrl.goal,
-                    Modifier.align(Alignment.End)
-                        .padding(start = 20.dp)
-                        .background(panel, RoundedCornerShape(15.dp))
-                        .padding(13.dp, 10.dp),
-                    lineHeight = 21.sp,
-                )
-            if (steps.size <= 1 && ctrl.goal.isEmpty()) {
+            if (stepCount <= 1 && ctrl.goal.isEmpty()) {
                 Text(t("helper"), fontSize = 17.sp, fontWeight = FontWeight.Medium)
                 Text(t("providerHelp"), color = quiet, fontSize = 13.sp)
                 listOf("hint1", "hint2", "hint3").forEach { id ->
@@ -398,94 +389,8 @@ fun Shell.controls() {
                     }
                 }
             } else {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    steps.takeLast(4).forEach { step ->
-                        val failed = step.result.startsWith("Error:")
-                        Row(
-                            hit(Modifier.fillMaxWidth()) {
-                                    if (step.d.at.isNotBlank())
-                                        desk.work {
-                                            desk.bridge.focus(step.d.at)
-                                            Host.edt { goto("browser") }
-                                        }
-                                }
-                                .padding(vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(7.dp),
-                        ) {
-                            Glyph(
-                                if (failed) "close" else "check",
-                                14,
-                                if (failed) warn else positive,
-                            )
-                            Text(t(step.d.op), color = quiet, fontSize = 13.sp)
-                            Text(
-                                step.d.at,
-                                color = quiet,
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 12.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                }
-                if (ctrl.running)
-                    LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp), color = quiet)
-                latest?.let { s ->
-                    val d = s.d
-                    listOf(
-                            "goal" to d.objective,
-                            "observation" to d.observation,
-                            "decision" to d.assessment,
-                            "next" to d.next,
-                        )
-                        .forEach { (id, text) ->
-                            if (text.isNotBlank()) {
-                                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                    Text(t(id), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                                    SelectionContainer {
-                                        Text(text, lineHeight = 22.sp, fontSize = 14.sp)
-                                    }
-                                }
-                            }
-                        }
-                    if (s.refs.isNotEmpty())
-                        Row(Modifier.horizontalScroll(rememberScrollState())) {
-                            s.refs.forEach { n ->
-                                TextButton({ jump(n - 1) }) { Text("#$n ↗", color = accent) }
-                            }
-                        }
-                    if (s.result.isNotBlank() && s.result != d.assessment) {
-                        var open by remember(s) { mutableStateOf(s.result.startsWith("Error:")) }
-                        Column(
-                            Modifier.fillMaxWidth().background(panel, RoundedCornerShape(10.dp))
-                        ) {
-                            Row(
-                                hit(Modifier.fillMaxWidth()) { open = !open }.padding(10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Glyph("code", 16, quiet)
-                                Text(
-                                    t("evidence"),
-                                    Modifier.padding(start = 8.dp).weight(1f),
-                                    fontSize = 13.sp,
-                                )
-                                Glyph(if (open) "down" else "expand", 14, quiet)
-                            }
-                            if (open)
-                                SelectionContainer {
-                                    Text(
-                                        s.result,
-                                        Modifier.padding(10.dp),
-                                        fontFamily = FontFamily.Monospace,
-                                        fontSize = 12.sp,
-                                        lineHeight = 18.sp,
-                                    )
-                                }
-                        }
-                    }
-                }
+                if (ctrl.running && desk.guide.frame == null) Text(t("starting"), color = quiet)
+                lessonPanel()
             }
         }
         Box(Modifier.padding(top = 9.dp, bottom = 16.dp)) { composer(false) }

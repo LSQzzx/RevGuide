@@ -27,3 +27,5 @@
 - v1.2.0 · Verified live local gateway discovery without inference, mock HTTP request parameters, retry accounting, multilingual evidence paging, native Dock artwork and restart. The original sample history remains intact.
 
 - v1.2.1 · Verified day → night → day rendering and a second JVM restoring the dark preference. Program identity, address, panel geometry and Dock artwork are checked by the desktop smoke test.
+
+- v1.3.0 · Local model walkthrough and desktop fixture checks. Validate that the cited line maps to a branch instruction and the same step reopens in a historical Program. Check session selection, evidence links, graph layout and both themes.

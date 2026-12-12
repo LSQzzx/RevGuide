@@ -34,3 +34,9 @@ The read-only DMG passed the same Dock, frame, data, action, layout, branch and 
 ## v1.2.1
 
 Tested the Flat Light and Flat Dark native themes on the Swing EDT. Rendered the actual CodeBrowser component in both modes and checked native background and evidence colors, Program identity, navigation location, split positions, and dark startup in a second JVM. The full regression and read-only DMG smoke tests passed. On the running application, toggling day and night preserved the read-only timeline position.
+
+## v1.3.0
+
+16 runtime tests passed, including evidence quote verification, causal order, failed reads, session-isolated memory and recall. The desktop fixture located an actual decompiler condition and its native branch instruction, switched workspace pages, rendered evidence and navigation previews, restored the step from an immutable snapshot and reopened the test project after a JVM restart. Local llama-server inference on the self-compiled demo produced a question, rationale, observation target and result assessment identifying the DEMO constant. No inference requests were sent to the user's model gateway. The previews use the fixture and isolated test sessions. Interactive drag gestures and long production sessions are not covered exhaustively.
+
+The read-only macOS image passed the full guided desktop checks. On the existing completed 19-step project, a report citation opened step 7 in an immutable Program with the resolved function, native address and linked explanation. Previous and next navigation restored step 19 and the 23-node evidence graph switched between list and canvas.
