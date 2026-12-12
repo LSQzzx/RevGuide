@@ -1,0 +1,12 @@
+#!/bin/bash
+set -eu
+cd "$(dirname "$0")/.."
+mkdir -p build
+clang -O1 fixtures/demo.c -o build/demo
+lld=${LLD:-"$HOME/.rustup/toolchains/stable-aarch64-apple-darwin/lib/rustlib/aarch64-apple-darwin/bin/rust-lld"}
+clang -target aarch64-linux-android29 -fPIC -O2 -c fixtures/demo.c -o build/demo.o
+"$lld" -flavor gnu -shared -o build/demo.so build/demo.o
+"$lld" -flavor gnu -e main -o build/demo.elf build/demo.o
+clang -target x86_64-pc-windows-msvc -O2 -c fixtures/demo.c -o build/demo.obj
+"$lld" -flavor link /entry:main /subsystem:console /nodefaultlib /export:inspect_header /out:build/demo.exe build/demo.obj
+file build/demo{,.so,.elf,.exe}
