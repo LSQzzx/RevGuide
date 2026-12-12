@@ -46,6 +46,25 @@ class Launcher : GhidraLaunchable {
                     Host.edt { host.onClose.run() }
                     return
                 }
+                fun capture(page: String) {
+                    val folder = System.getenv("REV_SHOT")?.let { File(it).parentFile } ?: return
+                    Thread.sleep(750)
+                    val image = java.awt.Robot().createScreenCapture(host.frame.bounds)
+                    javax.imageio.ImageIO.write(image, "png", File(folder, "$page.png"))
+                }
+                capture("Home")
+                Host.edt {
+                    check(
+                        shell.page == "home" &&
+                            !shell.right.rightComponent.isVisible &&
+                            !shell.bottom.bottomComponent.isVisible
+                    )
+                    shell.draft = "Review the file header"
+                    shell.goto("settings")
+                    shell.goto("home")
+                    check(shell.draft == "Review the file header")
+                    shell.draft = ""
+                }
                 val src = File(args[1])
                 val desk = shell.desk
                 check(Keys.access(Profile(uid(), Profile.defaults)).isEmpty())
@@ -217,7 +236,45 @@ class Launcher : GhidraLaunchable {
                 for (id in listOf("graph", "report", "settings", "sessions", "browser")) {
                     Host.edt { shell.goto(id) }
                     Thread.sleep(300)
+                    if (id == "settings") capture("Settings")
                 }
+                val originalSize = host.frame.size
+                Host.edt {
+                    for (id in listOf("left", "right", "bottom")) {
+                        shell.toggle(id)
+                        shell.toggle(id)
+                    }
+                    shell.dark = true
+                    shell.zh = false
+                    host.frame.setSize(1000, 690)
+                }
+                capture("Compact")
+                Host.edt {
+                    check(
+                        shell.right.rightComponent.width >= 265 &&
+                            shell.bottom.bottomComponent.height >= 80
+                    )
+                    shell.toggle("left")
+                    shell.toggle("right")
+                    shell.toggle("bottom")
+                    check(
+                        !shell.right.rightComponent.isVisible &&
+                            !shell.left.leftComponent.isVisible &&
+                            !shell.bottom.bottomComponent.isVisible
+                    )
+                    shell.goto("home")
+                }
+                capture("Night")
+                Host.edt {
+                    shell.toggle("left")
+                    shell.toggle("right")
+                    shell.toggle("bottom")
+                    shell.dark = false
+                    shell.zh = true
+                    host.frame.size = originalSize
+                    shell.goto("browser")
+                }
+                println("LAYOUT OK")
                 val snap = File(home, "test.gzf")
                 host.pack(snap)
                 val copy = host.restore(snap, "copy" + System.nanoTime())

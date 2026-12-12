@@ -27,12 +27,12 @@ val Step.phase
 val Step.refs
     get() = (d.args["evidence"] as? JsonArray).orEmpty().mapNotNull { it.jsonPrimitive.intOrNull }
 
-fun phaseColor(phase: String) =
+fun Shell.phaseColor(phase: String) =
     when (phase) {
-        "supported" -> green
+        "supported" -> positive
         "rejected" -> Color(0xffee9188)
-        "revised" -> blue
-        else -> gold
+        "revised" -> accent
+        else -> warn
     }
 
 fun List<Step>.hypotheses() =
@@ -120,13 +120,13 @@ fun Shell.analysisGraph() {
                 calls = true
                 focus = location
             }) {
-                Text(t("calls"), color = if (calls) accent else muted)
+                Text(t("calls"), color = if (calls) accent else quiet)
             }
-            TextButton({ calls = false }) { Text(t("hyp"), color = if (!calls) accent else muted) }
+            TextButton({ calls = false }) { Text(t("hyp"), color = if (!calls) accent else quiet) }
             if (!calls)
                 listOf("all", "pending", "supported", "revised", "rejected").forEach {
                     TextButton({ filter = it }) {
-                        Text(t(it), color = if (filter == it) accent else muted)
+                        Text(t(it), color = if (filter == it) accent else quiet)
                     }
                 }
             TextButton({ scale = (scale * 1.2f).coerceAtMost(3f) }) { Text("＋") }
@@ -140,7 +140,7 @@ fun Shell.analysisGraph() {
         }
         val rendered = graph
         val vertices = rendered.vertexSet().toList()
-        if (vertices.isEmpty()) Text(t("noData"), color = muted)
+        if (vertices.isEmpty()) Text(t("noData"), color = quiet)
         val points = mutableMapOf<Vertex, Offset>()
         val counts = IntArray(3)
         vertices.forEach { v ->

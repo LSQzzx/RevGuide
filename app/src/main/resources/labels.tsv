@@ -1,13 +1,13 @@
-workspace|WORKSPACE|工作区
+workspace|Workspace|工作区
 overview|Overview|样本概览
 browser|Ghidra Workspace|Ghidra 工作区
 graph|Analysis Graph|分析图谱
 sessions|Agent Sessions|分析会话
 report|Analysis Report|分析报告
 settings|Settings|设置
-hyp|HYPOTHESES|分析假设
-agent|AI AGENT|AI 助手
-timeline|ANALYSIS TIMELINE|分析时间轴
+hyp|Hypotheses|分析假设
+agent|Agent|AI 助手
+timeline|Timeline|分析时间轴
 live|Live|实时
 history|History|历史
 import|Import binary|导入样本
@@ -84,3 +84,43 @@ folder|Choose a file|选择文件
 retryHint|Pause the agent before switching samples or reviewing history.|请先暂停助手，再切换样本或回看历史。
 undo|Restore before this change in a new branch|从修改前恢复到新分支
 tokens|tokens|Token
+newAnalysis|New analysis|新建分析
+home|New analysis|新建分析
+sidebar|Toggle sidebar|切换侧栏
+samples|Samples|样本
+noSamples|No samples yet|暂无样本
+ask|What would you like to analyze?|今天想分析什么？
+draft|Describe your goal, or drop a binary here|输入分析目标，或将二进制文件拖到这里
+attach|Choose binary|选择样本
+openDraft|Import and open workspace|导入并打开工作区
+hint1|Explain the entry point and its main calls|解释程序入口和主要调用关系
+hint2|Find strings and trace their references|查找字符串并追踪引用
+hint3|Summarize the data structures|梳理程序中的数据结构
+hints|Suggested tasks|建议任务
+drop|Drop one binary here|松开以添加样本
+prev|Previous step|上一步
+play|Replay|回放
+stepNext|Next step|下一步
+send|Run analysis|运行分析
+evidence|Tool output|工具结果
+remove|Remove attachment|移除样本
+agentNew|New session|新建会话
+helper|Set a goal to begin|输入目标开始分析
+actions|Recent actions|最近操作
+localOnly|Imported locally. Run the agent to send context to the model.|本地导入，运行助手后才会发送上下文。
+searchEmpty|Import a sample to search its functions and addresses.|导入样本后，可按函数名或地址搜索。
+general|General|通用
+models|Model services|模型服务
+advanced|Advanced parameters and costs|高级参数与费用
+decompile|Decompile|反编译函数
+comment|Add comment|添加注释
+listing|Read listing|读取汇编
+references|References|交叉引用
+signature|Update signature|更新函数签名
+strings|Strings|查看字符串
+structure|Define structure|定义结构体
+variable|Edit variable|修改变量
+program|Program details|程序信息
+navigate|Navigate|定位地址
+recall|Recall evidence|检索证据
+data|Data|读取数据

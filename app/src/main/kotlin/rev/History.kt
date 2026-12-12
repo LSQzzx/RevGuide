@@ -254,69 +254,105 @@ fun Shell.timeline() {
     val h = desk.history
     val steps = desk.ctrl.steps
     val index = h.index
-    Column(Modifier.fillMaxSize().background(panel).padding(horizontal = 14.dp, vertical = 5.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(t("timeline"), fontSize = 12.sp, color = muted)
+    if (steps.isEmpty()) return
+    val available = !desk.busy
+    fun seek(i: Int) {
+        h.replay = false
+        desk.work { h.seek(i.coerceIn(0, steps.lastIndex)) }
+    }
+    Column(
+        Modifier.fillMaxSize().padding(horizontal = 14.dp),
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Row(Modifier.fillMaxWidth().height(35.dp), verticalAlignment = Alignment.CenterVertically) {
+            Glyph("timeline", 15, quiet)
+            Text(t("timeline"), Modifier.padding(start = 7.dp), fontSize = 12.sp, color = quiet)
             Spacer(Modifier.weight(1f))
-            Text(
-                desk.current?.name.orEmpty() + "   " + (index + 1) + " / " + steps.size,
-                color = accent,
-                fontSize = 13.sp,
-            )
-        }
-        if (steps.isNotEmpty()) {
-            Slider(
-                index.toFloat(),
-                {
-                    h.replay = false
-                    h.preview = it.toInt().coerceAtMost(steps.lastIndex)
-                },
-                enabled = !desk.busy,
-                valueRange = 0f..maxOf(1, steps.lastIndex).toFloat(),
-                onValueChangeFinished = {
-                    val i = h.preview.coerceIn(0, steps.lastIndex)
-                    desk.work { h.seek(i) }
-                },
-                modifier = Modifier.fillMaxWidth().height(30.dp),
-                steps = if (steps.size in 3..50) steps.size - 2 else 0,
-                colors = SliderDefaults.colors(thumbColor = gold, activeTrackColor = blue),
-            )
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.Center,
-            ) {
-                TextButton({ desk.work { h.seek(index - 1) } }, enabled = index > 0 && !desk.busy) {
-                    Text("◀")
-                }
-                TextButton({
-                    if (h.live || index == steps.lastIndex)
+            tool("prev", enabled = index > 0 && available) { seek(index - 1) }
+            tool(if (h.replay) "pause" else "play", enabled = available && steps.size > 1) {
+                when {
+                    h.replay -> h.replay = false
+                    h.live || index == steps.lastIndex ->
                         desk.work {
                             h.seek(0)
                             h.replay = true
                         }
-                    else h.replay = !h.replay
-                }) {
-                    Text(if (h.replay) "Ⅱ" else "▶")
+                    else -> h.replay = true
                 }
-                TextButton(
-                    { desk.work { h.seek(index + 1) } },
-                    enabled = index < steps.lastIndex && !desk.busy,
-                ) {
-                    Text("▶▏")
-                }
-                TextButton({ h.speed = if (h.speed >= 4) 0.5f else h.speed * 2 }) {
-                    Text("${h.speed}×")
-                }
-                if (!h.live)
-                    TextButton({ desk.work { desk.select(desk.current!!) } }) { Text(t("back")) }
-                TextButton({ fork() }, enabled = !desk.busy) { Text("⑂ " + t("branch")) }
             }
-        } else Text(t("noData"), Modifier.padding(top = 18.dp), color = muted)
+            tool("step", t("stepNext"), enabled = index < steps.lastIndex && available) {
+                seek(index + 1)
+            }
+            Text(
+                (if (h.speed % 1f == 0f) h.speed.toInt().toString() else h.speed.toString()) + "×",
+                hit(Modifier.widthIn(min = 34.dp)) {
+                        h.speed = if (h.speed >= 4) 0.5f else h.speed * 2
+                    }
+                    .padding(6.dp),
+                fontSize = 12.sp,
+            )
+            Spacer(Modifier.weight(1f))
+            Text("${index+1} / ${steps.size}", color = quiet, fontSize = 12.sp)
+            tool("branch", t("branch"), enabled = available) { fork() }
+        }
+        Row(Modifier.height(32.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                hit { if (h.live) goto("sessions") else desk.work { desk.select(desk.current!!) } }
+                    .padding(5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                if (h.live) Glyph("branch", 14, quiet)
+                Text(
+                    if (h.live) desk.current?.name.orEmpty() else t("back"),
+                    Modifier.widthIn(max = 100.dp),
+                    fontSize = 12.sp,
+                    color = if (h.live) quiet else accent,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                )
+            }
+            Slider(
+                index.toFloat(),
+                {
+                    h.replay = false
+                    h.preview = it.toInt().coerceIn(0, steps.lastIndex)
+                },
+                enabled = available && steps.size > 1,
+                valueRange = 0f..maxOf(1, steps.lastIndex).toFloat(),
+                onValueChangeFinished = { if (h.preview >= 0) seek(h.preview) },
+                modifier = Modifier.weight(1f).height(28.dp),
+                steps = if (steps.size in 3..50) steps.size - 2 else 0,
+                colors =
+                    SliderDefaults.colors(
+                        thumbColor = fg,
+                        activeTrackColor = fg.copy(.7f),
+                        inactiveTrackColor = line,
+                        activeTickColor = bg,
+                        inactiveTickColor = quiet,
+                    ),
+            )
+            Row(
+                Modifier.padding(start = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                Box(
+                    Modifier.size(6.dp)
+                        .background(
+                            if (h.live) positive else warn,
+                            androidx.compose.foundation.shape.CircleShape,
+                        )
+                )
+                Text(t(if (h.live) "live" else "history"), color = quiet, fontSize = 12.sp)
+            }
+        }
     }
     LaunchedEffect(h.replay, h.cursor, h.speed) {
         if (h.replay) {
             kotlinx.coroutines.delay((1500 / h.speed).toLong())
-            if (h.cursor < steps.lastIndex) desk.work { h.seek(h.cursor + 1) } else h.replay = false
+            if (h.cursor < steps.lastIndex && !desk.busy) desk.work { h.seek(h.cursor + 1) }
+            else h.replay = false
         }
     }
 }

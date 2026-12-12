@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.*
@@ -229,7 +228,7 @@ fun Shell.providerSettings() {
     var current by remember { mutableStateOf(ctrl.profile) }
     val values = remember(current) { current.fields.toList().toMutableStateMap() }
     var key by remember(current) { mutableStateOf("") }
-    Text(t("providerHelp"), color = muted, fontSize = 13.sp)
+    Text(t("providerHelp"), color = quiet, fontSize = 13.sp)
     Row(Modifier.horizontalScroll(rememberScrollState())) {
         val profiles = prefs.getProperty("profiles", "default").split(",")
         profiles.forEach { id ->
@@ -245,18 +244,16 @@ fun Shell.providerSettings() {
         }
         TextButton({ current = Profile(uid(), Profile.defaults) }) { Text("＋ " + t("new")) }
     }
-    Profile.defaults.keys.toList().chunked(2).forEach { row ->
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            row.forEach { k ->
-                OutlinedTextField(
-                    values[k].orEmpty(),
-                    { values[k] = it },
-                    Modifier.weight(1f),
-                    label = { Text(t(k)) },
-                    singleLine = true,
-                )
-            }
-        }
+    var advanced by remember { mutableStateOf(false) }
+    val fields = Profile.defaults.keys.toList()
+    fields.take(3).forEach { k ->
+        OutlinedTextField(
+            values[k].orEmpty(),
+            { values[k] = it },
+            Modifier.fillMaxWidth(),
+            label = { Text(t(k)) },
+            singleLine = true,
+        )
     }
     OutlinedTextField(
         key,
@@ -266,6 +263,29 @@ fun Shell.providerSettings() {
         singleLine = true,
         visualTransformation = PasswordVisualTransformation(),
     )
+    Row(
+        hit(Modifier.fillMaxWidth()) { advanced = !advanced }.padding(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+    ) {
+        Glyph("settings", 16, quiet)
+        Text(t("advanced"), Modifier.weight(1f))
+        Glyph(if (advanced) "down" else "expand", 15, quiet)
+    }
+    if (advanced)
+        fields.drop(3).chunked(2).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                row.forEach { k ->
+                    OutlinedTextField(
+                        values[k].orEmpty(),
+                        { values[k] = it },
+                        Modifier.weight(1f),
+                        label = { Text(t(k)) },
+                        singleLine = true,
+                    )
+                }
+            }
+        }
     Row {
         Button({
             desk.work {
@@ -307,81 +327,6 @@ fun Shell.providerSettings() {
             }
         }) {
             Text(t("forget"))
-        }
-    }
-}
-
-@Composable
-fun Shell.controls() {
-    val ctrl = desk.ctrl
-    val steps = ctrl.steps.take(desk.history.index + 1)
-    Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(t("agent"), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-        Text(
-            "● " + t(ctrl.state) + "    " + ctrl.profile["model"],
-            color = if (ctrl.running) green else accent,
-            fontSize = 13.sp,
-        )
-        Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            if (ctrl.goal.isNotEmpty()) Text(ctrl.goal.takeLast(180), fontSize = 13.sp)
-            if (status.isNotEmpty()) Text(status, color = gold, fontSize = 13.sp)
-            if (sample.isBlank()) card(t("ready"), t("open"))
-            else if (steps.size <= 1) card(t("goal"), t("providerHelp"))
-            steps.takeLast(4).forEachIndexed { i, s ->
-                val failed = s.result.startsWith("Error:")
-                Text(
-                    (if (failed) "!  " else "✓  ") + t(s.d.op) + "  " + s.d.at,
-                    Modifier.clickable {
-                        if (s.d.at.isNotBlank())
-                            desk.work {
-                                desk.bridge.focus(s.d.at)
-                                Host.edt { goto("browser") }
-                            }
-                    },
-                    color =
-                        if (failed) Color(0xffef9186)
-                        else if (i == minOf(4, steps.size) - 1) gold else green,
-                    fontSize = 14.sp,
-                )
-            }
-            steps.lastOrNull()?.let { s ->
-                val d = s.d
-                if (d.objective.isNotBlank()) card(t("goal"), d.objective)
-                if (d.observation.isNotBlank()) card(t("observation"), d.observation)
-                if (d.assessment.isNotBlank()) card(t("decision"), d.assessment)
-                if (d.next.isNotBlank()) card(t("next"), d.next)
-                if (s.refs.isNotEmpty())
-                    Row(Modifier.horizontalScroll(rememberScrollState())) {
-                        s.refs.forEach { n -> TextButton({ jump(n - 1) }) { Text("#$n ↗") } }
-                    }
-                card(t(d.op), s.result.take(1800))
-            }
-        }
-        OutlinedTextField(
-            ctrl.input,
-            { ctrl.input = it },
-            Modifier.fillMaxWidth(),
-            placeholder = { Text(t("direct")) },
-            maxLines = 4,
-        )
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            if (desk.history.replay || !desk.history.live) {
-                TextButton({ desk.work { desk.select(desk.current!!) } }) { Text(t("back")) }
-            } else if (ctrl.running) {
-                TextButton({ ctrl.interrupt(false) }) { Text(t("pause")) }
-                TextButton({ ctrl.interrupt(true) }) { Text(t("stop")) }
-            } else {
-                Button({ ctrl.start() }, enabled = !desk.busy && sample.isNotEmpty()) {
-                    Text(t("run"))
-                }
-                TextButton({ ctrl.start(true) }, enabled = !desk.busy && sample.isNotEmpty()) {
-                    Text(t("step"))
-                }
-            }
-            TextButton({ goto("settings") }) { Text(t("settings")) }
         }
     }
 }
