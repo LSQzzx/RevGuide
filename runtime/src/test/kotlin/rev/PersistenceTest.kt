@@ -32,7 +32,7 @@ class PersistenceTest {
             check(db.sessions("a").single().state == "paused")
             check(db.history("a") == steps && db.history("b").isEmpty())
             val prompt = mem.prompt("review", "info", "", steps, 1500)
-            check(prompt.length <= 1500 && prompt.contains("fact 1009"))
+            check(Tokens.count(prompt) <= 1500 && prompt.contains("fact 1009"))
             check(mem.recall(steps, "ram:7", 0).contains("fact 7 "))
             repeat(5) { mem.observe(steps.first()) }
             check(mem.repeats == 4)

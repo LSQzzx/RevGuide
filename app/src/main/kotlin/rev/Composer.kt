@@ -288,9 +288,7 @@ fun Shell.composer(homePage: Boolean, focus: FocusRequester = remember { FocusRe
                     configured.forEach { profile ->
                         DropdownMenuItem(
                             onClick = {
-                                ctrl.profile = profile
-                                prefs["selected"] = profile.id
-                                save()
+                                ctrl.selectProfile(profile)
                                 selecting = false
                             },
                             enabled = !desk.busy,

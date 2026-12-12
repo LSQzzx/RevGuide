@@ -9,3 +9,9 @@ Each branch has a separate Ghidra domain file. Store persists steps by branch an
 Pending writes have a journal entry before mutation. Success is verified by re-decompilation inside the transaction. A crash between native save and event append leaves a review notification. This is recovery across two stores, not a distributed transaction. Normal restart never silently resumes outbound model calls.
 
 The application-local name resolver answers the exact machine hostname with loopback to avoid mDNS blocking Ghidra file creation while offline. Other names and reverse lookups use the Java platform resolver.
+
+## Smart profiles and context
+
+Profile fields store overrides separately from the last capability snapshot. Snapshots are scoped to endpoint and model ID. Catalog uses a short-lived non-redirecting GET client. Only a keyless request to a saved loopback gateway runs at startup. Opening a historical step does not call a model. Selecting, saving, refreshing, testing or running a profile can fetch authenticated metadata. Credentials remain in Keychain.
+
+OpenModel counts the serialized empty request with JTokkit, reserves room for tool protocol corrections, response tokens and tokenizer differences, then gives Memory the remaining token budget. Memory keeps recent responses, cited or matching earlier results and brief older assessments. Continuations address an immutable stored step using source and offset. The gateway's returned usage is tracked per response, including retries, in usage_total keyed by branch and session. No historical results are rewritten.

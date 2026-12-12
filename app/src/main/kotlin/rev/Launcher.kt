@@ -20,10 +20,7 @@ class Launcher : GhidraLaunchable {
             }
             val home = File(System.getProperty("rev.home"))
             ShellFocus.installKeys()
-            Application.initializeApplication(
-                layout,
-                GhidraApplicationConfiguration().apply { setShowSplashScreen(false) },
-            )
+            Application.initializeApplication(layout, RevGuideConfiguration())
             ghidra.base.help.GhidraHelpService.install()
             val host = Host.edt { Host(File(home, "project")) }
             val shell = Host.edt { Shell(host, home) }
@@ -31,6 +28,7 @@ class Launcher : GhidraLaunchable {
                 host.onClose = Runnable { shell.desk.shutdown() }
                 ShellFocus.allowPanels(host)
                 shell.mount()
+                Brand.bind(host.frame)
             }
             if (args.firstOrNull() == "--smoke") {
                 Host.edt {
@@ -47,6 +45,7 @@ class Launcher : GhidraLaunchable {
                         }
                     )
                     check(host.tool.globalActions.any { it.name == "Show Ghidra Tips" })
+                    Brand.verify(host.frame)
                     println("TIPS OK")
                 }
                 if (args.getOrNull(1) == "--resume") {
@@ -86,8 +85,12 @@ class Launcher : GhidraLaunchable {
                                 )
                                     true
                                 else {
-                                    if (!host.frame.isFocused) host.frame.toFront()
-                                    shell.cards.getComponent(1).requestFocusInWindow()
+                                    if (!host.frame.isFocused) {
+                                        host.frame.toFront()
+                                        host.frame.requestFocus()
+                                    }
+                                    val editor = shell.cards.getComponent(1)
+                                    if (!editor.requestFocusInWindow()) editor.requestFocus()
                                     false
                                 }
                             }
@@ -99,7 +102,12 @@ class Launcher : GhidraLaunchable {
                         val keyboard =
                             java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager()
                         val target = requireNotNull(keyboard.focusOwner)
-                        check(javax.swing.SwingUtilities.isDescendingFrom(target, shell.cards))
+                        check(javax.swing.SwingUtilities.isDescendingFrom(target, shell.cards)) {
+                            "Unexpected focus: " +
+                                generateSequence(target) { it.parent }
+                                    .map { it.javaClass.name }
+                                    .joinToString()
+                        }
                         for (ch in "gi1") {
                             val code = KeyEvent.getExtendedKeyCodeForChar(ch.code)
                             for (id in
@@ -328,6 +336,26 @@ class Launcher : GhidraLaunchable {
                 }
                 check(desk.bridge.neighbors(address.toString()).vertexSet().isNotEmpty())
                 check(shell.markdown(desk.ctrl.steps).contains("id=\"step-1\""))
+                System.getenv("REV_CATALOG_BASE")?.let { endpoint ->
+                    check(java.net.URI(endpoint).host == "127.0.0.1")
+                    val selected =
+                        Profile(
+                            "default",
+                            Profile.defaults +
+                                mapOf(
+                                    "url" to endpoint,
+                                    "model" to System.getenv("REV_CATALOG_MODEL"),
+                                ),
+                        )
+                    val resolved = kotlinx.coroutines.runBlocking { Catalog.refresh(selected, "") }
+                    resolved.validate()
+                    check(resolved.caps != null)
+                    desk.ctrl.rememberProfile(resolved)
+                    check(Profile.from(shell.prefs) == resolved)
+                    println(
+                        "DISCOVERY OK window=${resolved.context} output=${resolved.output} prices=${resolved.inputPrice}/${resolved.outputPrice}"
+                    )
+                }
                 for (id in listOf("graph", "report", "settings", "sessions", "browser")) {
                     Host.edt { shell.goto(id) }
                     Thread.sleep(300)
@@ -378,6 +406,7 @@ class Launcher : GhidraLaunchable {
                 check(host.frame.jMenuBar.menuCount > 1)
                 Thread.sleep(2000)
                 uiError.get()?.let { throw it }
+                Host.edt { Brand.verify(host.frame) }
                 println("SMOKE OK")
                 Host.edt {
                     shell.save()
@@ -392,6 +421,7 @@ class Launcher : GhidraLaunchable {
                     Host.edt { desk.shutdown() }
                 }
                 desk.timer.start()
+                desk.ctrl.discover(startup = true)
                 (desk.branches.find { it.id == shell.prefs["current"] }
                         ?: desk.branches.firstOrNull())
                     ?.let { desk.work { desk.select(it) } }

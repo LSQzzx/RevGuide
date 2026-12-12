@@ -23,3 +23,5 @@
 - v1.1.0 · Desktop UI refresh. Layout checks cover the empty state, draft retention, collapsible panes, a 1000 × 690 window, two themes and both languages. The storage format is unchanged.
 
 - v1.1.1 · Model reply recovery and untyped data reads. Local HTTP fixtures reproduce missing tool calls, missing addresses, and a corrected response without duplicate actions. Added independent app staging for live updates.
+
+- v1.2.0 · Verified live local gateway discovery without inference, mock HTTP request parameters, retry accounting, multilingual evidence paging, native Dock artwork and restart. The original sample history remains intact.

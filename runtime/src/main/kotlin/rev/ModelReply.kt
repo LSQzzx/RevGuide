@@ -92,5 +92,7 @@ internal fun decodeAction(json: JsonObject): JsonObject {
     )
         reject(ReplyIssue.ADDRESS)
     if (op == "finish" && args.str("assessment").isBlank()) reject()
+    if (op == "recall" && args["source"] != null && (args.str("source").toIntOrNull() ?: 0) < 1)
+        reject()
     return args
 }

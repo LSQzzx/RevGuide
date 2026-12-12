@@ -1,12 +1,6 @@
 package rev
 
-import androidx.compose.foundation.*
-import androidx.compose.foundation.layout.*
-import androidx.compose.material.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.unit.*
 import kotlinx.coroutines.*
 import kotlinx.serialization.json.*
 
@@ -33,8 +27,56 @@ class Control(val desk: Desk) {
 
     val store = desk.store
     var memory = Memory()
+    var usage by mutableStateOf(Usage())
+    var promptSize by mutableIntStateOf(0)
+    var promptLimit by mutableIntStateOf(0)
+
+    fun rememberProfile(p: Profile) {
+        p.store(ui.prefs)
+        ui.prefs["profiles"] =
+            (ui.prefs.getProperty("profiles", "default").split(",") + p.id)
+                .distinct()
+                .joinToString(",")
+        ui.prefs["selected"] = p.id
+        if (profile != p) {
+            promptSize = 0
+            promptLimit = 0
+        }
+        profile = p
+        ui.save()
+    }
+
+    fun selectProfile(p: Profile) {
+        if (desk.busy) return
+        rememberProfile(p)
+        discover()
+    }
+
+    // Startup only makes a keyless local metadata request. Authenticated discovery
+    // is reserved for an explicit save, refresh, provider selection or analysis.
+    fun discover(startup: Boolean = false) {
+        val selected = profile
+        if (!selected.smart || selected["model"].isBlank()) return
+        if (
+            startup &&
+                runCatching { java.net.URI(selected.endpoint).host }.getOrNull() !in
+                    listOf("localhost", "127.0.0.1", "[::1]")
+        )
+            return
+        desk.scope.launch {
+            val refreshed =
+                runCatching {
+                        Catalog.refresh(selected, if (startup) "" else Keys.access(selected))
+                    }
+                    .getOrNull() ?: return@launch
+            if (profile == selected && !running && !desk.closing) rememberProfile(refreshed)
+        }
+    }
 
     fun resume(s: Session) {
+        usage = if (s.id.isBlank()) Usage() else store.usage(branch, s.id)
+        promptSize = 0
+        promptLimit = 0
         session = s.id
         goal = s.goal
         state = s.state
@@ -70,6 +112,9 @@ class Control(val desk: Desk) {
     }
 
     fun reset() {
+        usage = Usage()
+        promptSize = 0
+        promptLimit = 0
         sessions = emptyList()
         session = ""
         memory = Memory()
@@ -110,9 +155,21 @@ class Control(val desk: Desk) {
             job = currentCoroutineContext()[Job]
             running = true
             try {
-                profile.validate()
+                profile.validateEndpoint()
+                val key = Keys.access(profile)
+                val resolved = Catalog.refresh(profile, key)
+                resolved.validate()
+                rememberProfile(resolved)
                 Host.edt { ui.goto("browser") }
-                OpenModel(profile, Keys.access(profile), ui.aiZh, ui.zh) { ui.status = it }
+                OpenModel(
+                        resolved,
+                        key,
+                        ui.aiZh,
+                        ui.zh,
+                        onUsage = { usage = store.charge(branch, session, it) },
+                    ) {
+                        ui.status = it
+                    }
                     .use { run(it, single) }
             } finally {
                 if (job?.isCancelled == true) ui.status = ""
@@ -124,17 +181,14 @@ class Control(val desk: Desk) {
         }
     }
 
-    fun context() =
-        memory.prompt(
-            goal,
-            desk.info,
-            ui.location,
-            steps,
-            (profile.context - profile.output - 1024).coerceAtLeast(512),
-        )
+    fun context(limit: Int) = memory.prompt(goal, desk.info, ui.location, steps, limit)
 
     suspend fun run(model: Model, single: Boolean = false) {
-        if (session.isBlank()) session = uid()
+        if (session.isBlank()) {
+            session = uid()
+            usage = Usage()
+        }
+        promptLimit = model.budget(profile)
         state = "working"
         persist()
         var revision = desk.bridge.p.modificationNumber
@@ -143,7 +197,7 @@ class Control(val desk: Desk) {
             {
                 desk.history.manual()
                 revision = desk.bridge.p.modificationNumber
-                context()
+                context(promptLimit).also { promptSize = Tokens.count(it) }
             },
             single,
         ) { raw ->
@@ -192,7 +246,14 @@ class Control(val desk: Desk) {
                         in writes -> desk.bridge.write(d, revision).also { desk.saveProgram() }
                         "finish" -> d.assessment
                         "navigate" -> desk.bridge.read("listing", d.at)
-                        "recall" -> memory.recall(steps, d.query, d.offset)
+                        "recall" ->
+                            memory.recall(
+                                steps,
+                                d.query,
+                                d.offset,
+                                d.args.str("source").toIntOrNull(),
+                                maxOf(128, promptLimit / 4),
+                            )
                         "data" ->
                             desk.bridge.data(d.at, d.args.str("length").ifBlank { "16" }.toInt())
                         else -> desk.bridge.read(d.op, d.at, d.query, d.offset)
@@ -200,9 +261,7 @@ class Control(val desk: Desk) {
                 } catch (e: Exception) {
                     "Error: " + e.message
                 }
-            val cost =
-                (d.input * (profile["costIn"].toDoubleOrNull() ?: 0.0) +
-                    d.output * (profile["costOut"].toDoubleOrNull() ?: 0.0)) / 1e6
+            val cost = profile.estimate(d.input, d.output, d.cached)
             val h = desk.history
             val hash =
                 if (d.op in writes || h.revision != desk.bridge.p.modificationNumber) h.capture()
@@ -223,115 +282,6 @@ class Control(val desk: Desk) {
                 persist()
             }
             result
-        }
-    }
-}
-
-@Composable
-fun Shell.providerSettings() {
-    val ctrl = desk.ctrl
-    var current by remember { mutableStateOf(ctrl.profile) }
-    val values = remember(current) { current.fields.toList().toMutableStateMap() }
-    var key by remember(current) { mutableStateOf("") }
-    Text(t("providerHelp"), color = quiet, fontSize = 13.sp)
-    Row(Modifier.horizontalScroll(rememberScrollState())) {
-        val profiles = prefs.getProperty("profiles", "default").split(",")
-        profiles.forEach { id ->
-            val p = Profile.from(prefs, id)
-            TextButton({
-                current = p
-                ctrl.profile = p
-                prefs["selected"] = id
-                save()
-            }) {
-                Text((if (current.id == id) "● " else "") + p["provider"])
-            }
-        }
-        TextButton({ current = Profile(uid(), Profile.defaults) }) { Text("＋ " + t("new")) }
-    }
-    var advanced by remember { mutableStateOf(false) }
-    val fields = Profile.defaults.keys.toList()
-    fields.take(3).forEach { k ->
-        OutlinedTextField(
-            values[k].orEmpty(),
-            { values[k] = it },
-            Modifier.fillMaxWidth(),
-            label = { Text(t(k)) },
-            singleLine = true,
-        )
-    }
-    OutlinedTextField(
-        key,
-        { key = it },
-        Modifier.fillMaxWidth(),
-        label = { Text(t("key")) },
-        singleLine = true,
-        visualTransformation = PasswordVisualTransformation(),
-    )
-    Row(
-        hit(Modifier.fillMaxWidth()) { advanced = !advanced }.padding(10.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-    ) {
-        Glyph("settings", 16, quiet)
-        Text(t("advanced"), Modifier.weight(1f))
-        Glyph(if (advanced) "down" else "expand", 15, quiet)
-    }
-    if (advanced)
-        fields.drop(3).chunked(2).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                row.forEach { k ->
-                    OutlinedTextField(
-                        values[k].orEmpty(),
-                        { values[k] = it },
-                        Modifier.weight(1f),
-                        label = { Text(t(k)) },
-                        singleLine = true,
-                    )
-                }
-            }
-        }
-    Row {
-        Button({
-            desk.work {
-                val p = Profile(current.id, values.toMap())
-                p.validate()
-                if (key.isNotEmpty()) Keys.access(p, key)
-                key = ""
-                p.fields.forEach { (k, v) -> prefs["profile.${p.id}.$k"] = v }
-                prefs["profiles"] =
-                    (prefs.getProperty("profiles", "default").split(",") + p.id)
-                        .distinct()
-                        .joinToString(",")
-                prefs["selected"] = p.id
-                ctrl.profile = p
-                current = p
-                save()
-                status = "✓ " + t("save")
-            }
-        }) {
-            Text(t("save"))
-        }
-        TextButton({
-            desk.work {
-                val p = Profile(current.id, values.toMap())
-                p.validate()
-                status = t("working")
-                OpenModel(p, key.ifEmpty { Keys.access(p) }, aiZh, zh).use {
-                    it.decide("Connection test. Call finish immediately.")
-                }
-                status = "✓ " + t("test")
-            }
-        }) {
-            Text(t("test"))
-        }
-        TextButton({
-            desk.work {
-                Keys.access(current, "")
-                status = "✓ " + t("forget")
-            }
-        }) {
-            Text(t("forget"))
         }
     }
 }
