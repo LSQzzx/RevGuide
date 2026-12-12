@@ -51,8 +51,9 @@ data class Step(val decision:Decision,val result:String,val snapshot:String="",v
 fun interface Model { suspend fun decide(context:String):Decision }
 
 val reads=listOf("program","functions","decompile","listing","calls","references","strings","data","navigate","recall","finish")
-val writes=emptyList<String>()
-const val writeGuide=""
+val writes=listOf("rename","comment","signature","structure","variable")
+const val writeGuide="""For justified annotations only, provide the target function address and cite evidence step IDs. payload is a JSON-encoded string.
+rename {name}; comment {text,scope:"function" or "address"}; variable {old,name,type}; signature {returns,params:[{name,type}]}; structure {name,size,fields:[{name,type,offset}]} with ordered fields. Use char,u8,u16,u32,u64,int,i64,float,double,void, existing RevGuide structure names, trailing * or [N]. Create structures before applying via signature. Do not change manual annotations."""
 class OpenModel(val profile:Profile,private val key:String,val zh:Boolean):Model,AutoCloseable {
     private val client=HttpClient(CIO){
         followRedirects=false

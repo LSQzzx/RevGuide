@@ -51,7 +51,8 @@ class Control(val desk:Desk) {
     }
     suspend fun run(model:Model,single:Boolean=false) {
         state="working"
-        engine.run(model,::context,single){raw->
+        var revision=desk.bridge.p.modificationNumber
+        engine.run(model,{revision=desk.bridge.p.modificationNumber;context()},single){raw->
             val refs=(raw.args["evidence"] as? JsonArray).orEmpty().map{it.jsonPrimitive.int}
             val valid=refs.filter{it in 1..steps.size}
             val d=raw.copy(args=JsonObject(raw.args+("evidence" to JsonArray(valid.map(::JsonPrimitive)))))
@@ -59,6 +60,7 @@ class Control(val desk:Desk) {
             val result=try {
                 if(d.at.isNotBlank()) {desk.bridge.focus(d.at)}
                 when(d.op){
+                    in writes->desk.bridge.write(d,revision).also{desk.saveProgram()}
                     "finish"->d.assessment
                     "navigate"->desk.bridge.read("listing",d.at)
                     "recall"->steps.filter{it.result.contains(d.query,true)||it.d.at==d.query}.takeLast(4).joinToString("\n"){it.result.take(1600)}
@@ -67,6 +69,10 @@ class Control(val desk:Desk) {
             } catch(e:Exception){"Error: "+e.message}
             val cost=(d.input*(profile["costIn"].toDoubleOrNull()?:0.0)+d.output*(profile["costOut"].toDoubleOrNull()?:0.0))/1e6
             steps.add(Step(d,result,cost=cost))
+            if(d.op in writes && result.startsWith("Error:")){
+                engine.paused=true
+                ui.status=result
+            }
             if(d.op=="finish")state="finish"
             result
         }

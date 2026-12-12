@@ -7,3 +7,5 @@
 - v0.3.0 · feat(bridge): persist sample catalog and navigate native evidence
 
 - v0.4.0 · feat(agent): run structured model actions continuously with pause and step
+
+- v0.5.0 · feat(bridge): validate annotated signatures and structures in program transactions
