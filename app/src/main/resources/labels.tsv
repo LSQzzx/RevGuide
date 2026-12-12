@@ -72,3 +72,15 @@ export|Export Markdown|导出 Markdown
 replace|Replace file|替换文件
 objective|Objective|分析目的
 assessment|Assessment|当前判断
+storage|Storage|存储
+engine|Analysis engine|分析引擎
+showFiles|Show in Finder|在访达中显示
+review|Review conflicts|查看冲突
+usage|Session usage|会话用量
+welcome|Start an analysis|开始分析
+intro|Import a local program to browse its code, trace evidence and explore alternative interpretations on independent branches.|导入本地程序，浏览原生反编译结果，跟踪证据，并在独立分支验证不同假设。
+connect|Configure a model|配置模型
+folder|Choose a file|选择文件
+retryHint|Pause the agent before switching samples or reviewing history.|请先暂停助手，再切换样本或回看历史。
+undo|Restore before this change in a new branch|从修改前恢复到新分支
+tokens|tokens|Token

@@ -65,7 +65,7 @@ fun Shell.jump(i:Int){
     var graph by remember{mutableStateOf(Links())}
     val n=h.index
     LaunchedEffect(focus,calls,filter,n,desk.current){
-        if(desk.current!=null)graph=if(calls)withContext(desk.dispatcher){desk.bridge.neighbors(focus)}
+        if(desk.current!=null)graph=if(calls)withContext(desk.dispatcher){runCatching{desk.bridge.neighbors(focus)}.getOrElse{Links()}}
             else evidenceGraph(desk.ctrl.steps.take(n+1),filter)
     }
     var scale by remember{mutableFloatStateOf(1f)}
@@ -82,21 +82,21 @@ fun Shell.jump(i:Int){
             TextButton({scale=(scale/1.2f).coerceAtLeast(.4f)}){Text("−")}
             TextButton({pan=Offset.Zero;scale=1f}){Text("100%")}
         }
-        val vertices=graph.vertexSet().toList()
+        val rendered=graph; val vertices=rendered.vertexSet().toList()
         if(vertices.isEmpty())Text(t("noData"),color=muted)
         val points=mutableMapOf<Vertex,Offset>()
         val counts=IntArray(3)
         vertices.forEach { v->
-            val col=if(calls && v==vertices.first())1 else if(graph.inDegreeOf(v)>0)2 else 0
+            val col=if(calls && v==vertices.first())1 else if(rendered.inDegreeOf(v)>0)2 else 0
             points[v]=Offset(95f+col*205f,62f+counts[col]++*92f)
         }
         Box(Modifier.weight(1f).fillMaxWidth().background(panel,RoundedCornerShape(10.dp)).then(Modifier.pointerInput(Unit){
             detectTransformGestures { _,delta,zoom,_->pan+=delta/density;scale=(scale*zoom).coerceIn(.4f,3f)}
         }).then(Modifier.clipToBounds())){
             Canvas(Modifier.fillMaxSize()){
-                for(e in graph.edgeSet()){
-                    val a=(points.getValue(graph.getEdgeSource(e))*scale+pan)*density
-                    val b=(points.getValue(graph.getEdgeTarget(e))*scale+pan)*density
+                for(e in rendered.edgeSet()){
+                    val a=(points.getValue(rendered.getEdgeSource(e))*scale+pan)*density
+                    val b=(points.getValue(rendered.getEdgeTarget(e))*scale+pan)*density
                     drawLine(muted,a,b,1.5.dp.toPx())
                     val mid=(a+b)*.5f
                     val vector=(b-a)/(b-a).getDistance()
@@ -160,6 +160,12 @@ fun Shell.markdown(steps:List<Step>):String=buildString{
             Column{
                 TextButton({jump(i)}){Text("#${i+1}  ${s.d.op}  ${s.d.at} ↗")}
                 if(s.d.assessment.isNotBlank())Text(s.d.assessment)
+                if(s.d.op in writes && i>0 && !s.result.startsWith("Error:")){
+                    TextButton({
+                        val name=JOptionPane.showInputDialog(frame,t("undo"),"restore-$i")
+                        if(!name.isNullOrBlank())desk.work{desk.history.seek(i-1);desk.history.fork(name)}
+                    }){Text(t("undo"))}
+                }
                 Row(Modifier.horizontalScroll(rememberScrollState())){
                     s.refs.forEach{n->TextButton({jump(n-1)}){Text("#$n")}}
                 }

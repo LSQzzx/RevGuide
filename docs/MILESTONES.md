@@ -15,3 +15,5 @@
 - M6 · v0.7.0 — feat(history): snapshot database edits and fork immutable playback. Restored pre-edit immutable Program, forked writable branch without DemoHeader and re-opened edited original.
 
 - M7 · v0.8.0 — feat(insights): explore call and evidence graphs and export linked reports. Exercised graph construction on imported Program, opened live pages and checked report anchors.
+
+- M8 · v0.9.0 — feat(desktop): harden long sessions, review changes and test full workflow. Full check passed with local ARM64 decompiler build, all four formats, model adapter tests, controller, graph, edits and branch lifecycle.

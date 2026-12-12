@@ -22,15 +22,15 @@ class Desk(val ui:Shell) {
     var closing=false
     var timer=javax.swing.Timer(1300){
         val active=host.active
-        if(!busy && history.live && active!=null && !active.isClosed && (active.isChanged || history.revision!=active.modificationNumber))
+        if(!busy && history.live && active!=null && active===host.manager.currentProgram && !active.isClosed && (active.isChanged || history.revision!=active.modificationNumber))
             work{history.manual()}
     }
     fun work(block:suspend ()->Unit){
-        if(busy || closing)return
+        if(busy || closing){if(ctrl.running)ui.status=ui.t("retryHint");return}
         busy=true
         ui.status=""
         scope.launch{
-            try {block()} catch(e:Exception){e.printStackTrace();ui.status=e.cause?.message?:e.message?:e.toString()}
+            try {block()} catch(_:CancellationException){} catch(e:Exception){e.printStackTrace();ui.status=e.cause?.message?:e.message?:e.toString()}
             finally {busy=false}
         }
     }
@@ -46,7 +46,7 @@ class Desk(val ui:Shell) {
         select(b)
     }
     fun select(b:Branch) {
-        history.manual()
+        if(host.manager.currentProgram===host.active)history.manual()
         saveProgram()
         val domain=requireNotNull(host.project.projectData.getFile(b.path))
         host.open(domain,false)
@@ -58,24 +58,25 @@ class Desk(val ui:Shell) {
         ui.location=""
         info=bridge.describe()
         results=bridge.functions()
-        val addr=results.firstOrNull{it.substringAfter("  ").contains("main")}?:results.firstOrNull()
-        addr?.let{bridge.focus(it.substringBefore(" "))}
+        val addr=ctrl.steps.lastOrNull{it.d.at.isNotBlank()}?.d?.at?:results.firstOrNull{it.substringAfter("  ").contains("main")}?:results.firstOrNull()
+        addr?.let{runCatching{bridge.focus(it.substringBefore(" "))}}
         history.loaded()
         Host.edt { ui.goto("browser");ui.save() }
         if(ui.status!=ui.t("recovered"))ui.status=""
     }
     fun shutdown(){
         if(closing)return
-        ctrl.engine.stopped=true
+        ctrl.interrupt(true)
         closing=true
+        timer.stop()
         scope.launch{
             try {
-                history.manual()
-                saveProgram()
+                if(history.live){if(host.manager.currentProgram===host.active)history.manual();saveProgram()}
+                else { Host.edt{host.manager.closeAllPrograms(true)};history.discard() }
                 Host.edt{ui.save();host.shutdown()}
                 store.close()
                 kotlin.system.exitProcess(0)
-            }catch(e:Exception){closing=false;ui.status=e.toString();e.printStackTrace()}
+            }catch(e:Exception){closing=false;timer.start();ui.status=e.toString();e.printStackTrace()}
         }
     }
 }

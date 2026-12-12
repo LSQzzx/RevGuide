@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.*
@@ -17,6 +18,11 @@ class Control(val desk:Desk) {
     var input by mutableStateOf("")
     var running by mutableStateOf(false)
     var engine=Agent()
+    @Volatile var job:Job?=null
+    fun interrupt(stop:Boolean){
+        if(stop) engine.stopped=true else engine.paused=true
+        job?.cancel()
+    }
     var state by mutableStateOf("ready")
     var profile by mutableStateOf(Profile.from(ui.prefs))
     var session by mutableStateOf("")
@@ -52,21 +58,25 @@ class Control(val desk:Desk) {
         steps.clear();goal="";input="";state="ready"
     }
     fun start(single:Boolean=false){
-        if(!desk.history.live || desk.busy || running || desk.current==null)return
+        if(desk.history.replay || !desk.history.live || desk.busy || running || desk.current==null)return
         if(profile["model"].isBlank()){ui.goto("settings");return}
         if(input.isNotBlank()){
             if(state in listOf("finish","stopped")){session="";goal=""}
             goal=(goal+"\n"+input).trim()
             input=""
         }
-        if(goal.isBlank())return
+        if(goal.isBlank()){ui.status=ui.t("direct");return}
+        if(state=="finish" || state=="stopped")session=""
         engine=Agent()
         desk.work {
+            job=currentCoroutineContext()[Job]
             running=true
             try{
                 profile.validate()
+                Host.edt { ui.goto("browser") }
                 OpenModel(profile,Keys.access(profile),ui.aiZh).use{ run(it,single) }
             }finally{
+                job=null
                 running=false
                 if(state=="working")state=if(engine.stopped)"stopped" else "paused"
                 persist()
@@ -83,7 +93,10 @@ class Control(val desk:Desk) {
             val refs=(raw.args["evidence"] as? JsonArray).orEmpty().map{it.jsonPrimitive.int}
             val valid=refs.filter{it in 1..steps.size}
             val d=raw.copy(args=JsonObject(raw.args+("evidence" to JsonArray(valid.map(::JsonPrimitive)))))
-            if(d.op in writes)require(valid.isNotEmpty() && valid.size==refs.size){"Unknown evidence"}
+            if(d.op in writes)require(valid.size==refs.size && valid.any{n->
+                val step=steps[n-1]
+                !step.result.startsWith("Error:") && step.d.op in listOf("decompile","calls","references","data","listing","navigate")
+            }){"A write requires a verified code reference"}
             val result=try {
                 if(d.op in writes) store.exec("INSERT OR REPLACE INTO pending VALUES(?,?)",branch,d.args.toString())
                 if(d.at.isNotBlank() && d.op !in listOf("finish","recall","program","strings","functions")) {desk.bridge.focus(d.at)}
@@ -163,10 +176,11 @@ class Control(val desk:Desk) {
             if(ctrl.goal.isNotEmpty())Text(ctrl.goal.takeLast(180),fontSize=13.sp)
             if(status.isNotEmpty())Text(status,color=gold,fontSize=13.sp)
             if(sample.isBlank())card(t("ready"),t("open"))
-            else if(steps.isEmpty())card(t("goal"),t("providerHelp"))
+            else if(steps.size<=1)card(t("goal"),t("providerHelp"))
             steps.takeLast(4).forEachIndexed{i,s->
-                Text("✓  "+s.d.op+"  "+s.d.at,Modifier.clickable{if(s.d.at.isNotBlank())desk.work{desk.bridge.focus(s.d.at);Host.edt{goto("browser")}}},
-                    color=if(i==minOf(4,steps.size)-1)gold else green,fontSize=14.sp)
+                val failed=s.result.startsWith("Error:")
+                Text((if(failed)"!  " else "✓  ")+t(s.d.op)+"  "+s.d.at,Modifier.clickable{if(s.d.at.isNotBlank())desk.work{desk.bridge.focus(s.d.at);Host.edt{goto("browser")}}},
+                    color=if(failed)Color(0xffef9186) else if(i==minOf(4,steps.size)-1)gold else green,fontSize=14.sp)
             }
             steps.lastOrNull()?.let { s->
                 val d=s.d
@@ -174,14 +188,17 @@ class Control(val desk:Desk) {
                 if(d.observation.isNotBlank())card(t("observation"),d.observation)
                 if(d.assessment.isNotBlank())card(t("decision"),d.assessment)
                 if(d.next.isNotBlank())card(t("next"),d.next)
-                card(d.op,s.result.take(1800))
+                if(s.refs.isNotEmpty())Row(Modifier.horizontalScroll(rememberScrollState())){
+                    s.refs.forEach{n->TextButton({jump(n-1)}){Text("#$n ↗")}}
+                }
+                card(t(d.op),s.result.take(1800))
             }
         }
         OutlinedTextField(ctrl.input,{ctrl.input=it},Modifier.fillMaxWidth(),placeholder={Text(t("direct"))},maxLines=4)
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
-            if(!desk.history.live){TextButton({desk.work{desk.select(desk.current!!)}}){Text(t("back"))}}else if(ctrl.running){
-                TextButton({ctrl.engine.paused=true}){Text(t("pause"))}
-                TextButton({ctrl.engine.stopped=true}){Text(t("stop"))}
+            if(desk.history.replay || !desk.history.live){TextButton({desk.work{desk.select(desk.current!!)}}){Text(t("back"))}}else if(ctrl.running){
+                TextButton({ctrl.interrupt(false)}){Text(t("pause"))}
+                TextButton({ctrl.interrupt(true)}){Text(t("stop"))}
             }else{
                 Button({ctrl.start()},enabled=!desk.busy && sample.isNotEmpty()){Text(t("run"))}
                 TextButton({ctrl.start(true)},enabled=!desk.busy && sample.isNotEmpty()){Text(t("step"))}

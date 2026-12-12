@@ -8,3 +8,14 @@ for name in demangler_gnu_v2_41 demangler_gnu_v2_24; do
   echo _Z3fooi | "os/mac_arm_64/$name.new" | grep -F 'foo(int)'
   mv "os/mac_arm_64/$name.new" "os/mac_arm_64/$name"
 done
+cd ../..
+root="$PWD"
+mkdir -p ../../build
+work=$(cd ../../build && pwd)/native
+mkdir -p "$work"
+cp Ghidra/Features/Decompiler/src/decompile/cpp/*.{y,l,cc,hh,h} "$work/"
+cp Ghidra/Features/Decompiler/src/decompile/cpp/Makefile "$work"
+cd "$work"
+make -j4 ghidra_opt ARCH_TYPE="-arch arm64" ADDITIONAL_FLAGS="-w" MAKE_STATIC="-lz"
+cp ghidra_opt "$root/Ghidra/Features/Decompiler/os/mac_arm_64/decompile.new"
+mv "$root/Ghidra/Features/Decompiler/os/mac_arm_64/decompile.new" "$root/Ghidra/Features/Decompiler/os/mac_arm_64/decompile"
