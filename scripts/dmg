@@ -1,10 +1,10 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-disk=dist/RevGuide-1.1.0-arm64.dmg
+disk=dist/RevGuide-1.1.1-arm64.dmg
 stage=$(mktemp -d "$PWD/build/installer.XXXXXX")
 mkdir "$stage/volume"
-ditto dist/RevGuide.app "$stage/volume/RevGuide.app"
+ditto "${REV_APP_DIR:-dist}/RevGuide.app" "$stage/volume/RevGuide.app"
 ln -s /Applications "$stage/volume/Applications"
 cp README.md "$stage/volume/"
 hdiutil create -volname RevGuide -fs HFS+ -format UDZO -srcfolder "$stage/volume" "$stage/RevGuide.dmg"
