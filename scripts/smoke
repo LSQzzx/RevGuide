@@ -1,0 +1,7 @@
+#!/bin/bash
+set -eu
+cd "$(dirname "$0")/.."
+mkdir -p build
+clang -O1 fixtures/demo.c -o build/demo
+export JAVA_TOOL_OPTIONS="-Drev.home=$(mktemp -d /tmp/revguide.XXXXXX)"
+exec scripts/run --smoke "$PWD/build/demo"
