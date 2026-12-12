@@ -98,6 +98,31 @@ class Bridge(val host: Host, onLocation: (String) -> Unit) {
             .take(80)
             .toList()
 
+    /** Read only initialized bytes in this block. A data type is an optional annotation. */
+    fun data(at: String, length: Int = 16): String {
+        require(length in 1..64) { "Data length must be 1..64 bytes" }
+        val program = p
+        val start = address(at)
+        val block = requireNotNull(program.memory.getBlock(start)) { "Unmapped address $at" }
+        require(block.isInitialized) { "Uninitialized memory at $at" }
+        val size = minOf(length.toLong(), block.end.subtract(start) + 1).toInt()
+        val bytes = ByteArray(size)
+        val count = program.memory.getBytes(start, bytes)
+        check(count > 0) { "No readable bytes at $at" }
+        val data = program.listing.getDefinedDataContaining(start)
+        return buildString {
+                appendLine("${start.toString(true)} · $count bytes")
+                appendLine(java.util.HexFormat.ofDelimiter(" ").formatHex(bytes, 0, count))
+                if (data != null)
+                    appendLine(
+                        "Defined at ${data.address}: ${data.dataType.displayName} = ${data.value}"
+                    )
+                else appendLine("No defined data type")
+                if (count < length) appendLine("Partial read: requested $length bytes")
+            }
+            .trimEnd()
+    }
+
     fun read(op: String, at: String, query: String = "", offset: Int = 0): String {
         require(at.isNotBlank() || op in listOf("functions", "program", "strings")) {
             "Address required"
@@ -162,11 +187,7 @@ class Bridge(val host: Host, onLocation: (String) -> Unit) {
                     .drop(offset)
                     .take(80)
                     .joinToString("\n")
-            "data" ->
-                q.listing
-                    .getDefinedDataContaining(address(at))
-                    ?.let { "${it.address}  ${it.dataType}  ${it.value}" }
-                    .orEmpty()
+            "data" -> data(at)
             else -> error("Unknown operation $op")
         }
     }

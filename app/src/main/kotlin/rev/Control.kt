@@ -112,8 +112,10 @@ class Control(val desk: Desk) {
             try {
                 profile.validate()
                 Host.edt { ui.goto("browser") }
-                OpenModel(profile, Keys.access(profile), ui.aiZh).use { run(it, single) }
+                OpenModel(profile, Keys.access(profile), ui.aiZh, ui.zh) { ui.status = it }
+                    .use { run(it, single) }
             } finally {
+                if (job?.isCancelled == true) ui.status = ""
                 job = null
                 running = false
                 if (state == "working") state = if (engine.stopped) "stopped" else "paused"
@@ -157,7 +159,8 @@ class Control(val desk: Desk) {
                     valid.size == refs.size &&
                         valid.any { n ->
                             val step = steps[n - 1]
-                            !step.result.startsWith("Error:") &&
+                            step.result.isNotBlank() &&
+                                !step.result.startsWith("Error:") &&
                                 step.d.op in
                                     listOf(
                                         "decompile",
@@ -190,6 +193,8 @@ class Control(val desk: Desk) {
                         "finish" -> d.assessment
                         "navigate" -> desk.bridge.read("listing", d.at)
                         "recall" -> memory.recall(steps, d.query, d.offset)
+                        "data" ->
+                            desk.bridge.data(d.at, d.args.str("length").ifBlank { "16" }.toInt())
                         else -> desk.bridge.read(d.op, d.at, d.query, d.offset)
                     }
                 } catch (e: Exception) {
@@ -312,7 +317,7 @@ fun Shell.providerSettings() {
                 val p = Profile(current.id, values.toMap())
                 p.validate()
                 status = t("working")
-                OpenModel(p, key.ifEmpty { Keys.access(p) }, aiZh).use {
+                OpenModel(p, key.ifEmpty { Keys.access(p) }, aiZh, zh).use {
                     it.decide("Connection test. Call finish immediately.")
                 }
                 status = "✓ " + t("test")

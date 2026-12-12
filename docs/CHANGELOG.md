@@ -21,3 +21,6 @@
 - v1.0.0 · Standalone macOS arm64 app, bundled engine and Java runtime, local helper builds, native icon, cold restart checks, DMG and SHA-256 digest.
 
 - v1.1.0 · One sample sidebar, a drag-and-drop landing page with local drafts, compact agent composer, model selector, collapsible results and timeline, light and dark themes, and native file dialogs.
+
+- v1.1.1 · Recover malformed or missing tool calls with bounded retries, accept legacy structured replies, report truncation explicitly, and return raw bytes for untyped data. Existing projects need no migration.
+- Embedded Ghidra no longer opens Tip of the Day at startup. Manual access is available under Help.

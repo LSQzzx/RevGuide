@@ -28,7 +28,7 @@ public final class Host extends DefaultProjectManager {
     public Host(File root) throws Exception {
         root.mkdirs();
         // IDE and script integrations expect AppInfo to own a project tool.
-        new ghidra.framework.main.FrontEndTool(this) {
+        var frontEnd = new ghidra.framework.main.FrontEndTool(this) {
             @Override public void close() { onClose.run(); }
         };
         var loc = new ProjectLocator(root.getAbsolutePath(), "Programs");
@@ -61,6 +61,19 @@ public final class Host extends DefaultProjectManager {
             @Override protected void addExitAction() {}
             @Override public void close() { onClose.run(); }
         };
+        // The native Tips action belongs to the hidden project window. Keep manual access.
+        frontEnd.getGlobalActions().stream()
+            .filter(action -> "Tips of the day".equals(action.getName()))
+            .findFirst().ifPresent(tips -> {
+                var action = new docking.action.DockingAction("Show Ghidra Tips", "RevGuide") {
+                    @Override public void actionPerformed(docking.ActionContext context) {
+                        tips.actionPerformed(context);
+                    }
+                };
+                action.setMenuBarData(new docking.action.MenuData(new String[]{"Help","Tip of the Day"}));
+                action.setHelpLocation(new ghidra.util.HelpLocation("Tool", "Tip_of_the_day"));
+                tool.addAction(action);
+            });
         manager = tool.getService(ProgramManager.class);
         frame = tool.getToolFrame();
         frame.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);

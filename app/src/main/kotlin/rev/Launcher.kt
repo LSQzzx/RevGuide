@@ -33,6 +33,22 @@ class Launcher : GhidraLaunchable {
                 shell.mount()
             }
             if (args.firstOrNull() == "--smoke") {
+                Host.edt {
+                    check(
+                        ghidra.framework.preferences.Preferences.getProperty(
+                            "SHOW_TIPS",
+                            "true",
+                            true,
+                        ) == "false"
+                    )
+                    check(
+                        java.awt.Window.getWindows().filterIsInstance<java.awt.Dialog>().none {
+                            it.isShowing && it.title == "Tip of the Day"
+                        }
+                    )
+                    check(host.tool.globalActions.any { it.name == "Show Ghidra Tips" })
+                    println("TIPS OK")
+                }
                 if (args.getOrNull(1) == "--resume") {
                     val desk = shell.desk
                     val original = desk.branches.single { it.id == shell.prefs["current"] }
@@ -57,9 +73,28 @@ class Launcher : GhidraLaunchable {
                 }
                 capture("Home")
                 if (System.getenv("REV_KEYS") != null) {
-                    Thread.sleep(450)
-                    Host.edt { shell.cards.getComponent(1).requestFocusInWindow() }
-                    Thread.sleep(400)
+                    // Focus handoff is asynchronous when another application owns the desktop.
+                    var stable = 0
+                    val deadline = System.nanoTime() + 6_000_000_000L
+                    while (System.nanoTime() < deadline) {
+                        val ready =
+                            Host.edt {
+                                val owner = host.frame.focusOwner
+                                if (
+                                    owner != null &&
+                                        SwingUtilities.isDescendingFrom(owner, shell.cards)
+                                )
+                                    true
+                                else {
+                                    if (!host.frame.isFocused) host.frame.toFront()
+                                    shell.cards.getComponent(1).requestFocusInWindow()
+                                    false
+                                }
+                            }
+                        stable = if (ready) stable + 1 else 0
+                        if (stable >= 4) break
+                        Thread.sleep(150)
+                    }
                     Host.edt {
                         val keyboard =
                             java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager()
@@ -108,6 +143,28 @@ class Launcher : GhidraLaunchable {
                 check(Keys.access(Profile(uid(), Profile.defaults)).isEmpty())
                 desk.add(src)
                 val original = desk.current!!
+                val program = host.active
+                val undefined =
+                    program.memory.allInitializedAddressSet
+                        .getAddresses(true)
+                        .iterator()
+                        .asSequence()
+                        .first {
+                            program.listing.getCodeUnitContaining(it)?.let { unit ->
+                                unit is ghidra.program.model.listing.Data && !unit.isDefined
+                            } == true
+                        }
+                val bytes = desk.bridge.read("data", undefined.toString(true))
+                check(bytes.contains("No defined data type"))
+                check(
+                    bytes.lines()[1].split(" ").first() ==
+                        java.util.HexFormat.of().toHexDigits(program.memory.getByte(undefined))
+                )
+                check(runCatching { desk.bridge.data(undefined.toString(), 65) }.isFailure)
+                val end = program.memory.getBlock(undefined).end.toString()
+                check(desk.bridge.data(end, 16).contains("Partial read"))
+                println("DATA OK")
+
                 if (System.getenv("REV_FORMATS") != null) {
                     listOf(".so", ".elf", ".exe").forEach {
                         desk.add(File(src.path + it))
