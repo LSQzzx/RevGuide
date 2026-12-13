@@ -6,6 +6,7 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.interaction.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.*
@@ -451,12 +452,39 @@ fun Shell.controls() {
 }
 
 @Composable
+internal fun sidebarReader(
+    modifier: Modifier,
+    scroll: LazyListState,
+    count: Int = 1,
+    content: @Composable ColumnScope.(Int) -> Unit,
+) {
+    Box(modifier.fillMaxWidth()) {
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            state = scroll,
+            contentPadding = PaddingValues(start = 4.dp, end = 12.dp, top = 14.dp, bottom = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(readingGap),
+        ) {
+            items(count) { index ->
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(readingGap)) {
+                    content(index)
+                }
+            }
+        }
+        VerticalScrollbar(
+            rememberScrollbarAdapter(scroll),
+            Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(vertical = 6.dp),
+        )
+    }
+}
+
+@Composable
 private fun Shell.mainGuide() {
     val ctrl = desk.ctrl
     val history = desk.history
     val stepCount = ctrl.visibleIndices.size
     Column(Modifier.fillMaxSize()) {
-        val scroll = rememberScrollState()
+        val scroll = rememberLazyListState()
         LaunchedEffect(
             history.index,
             desk.current,
@@ -465,13 +493,10 @@ private fun Shell.mainGuide() {
             desk.guide.frame?.phase,
         ) {
             if (ctrl.guideIndex != history.index || ctrl.running || ctrl.review != null)
-                scroll.scrollTo(0)
+                scroll.scrollToItem(0)
             ctrl.guideIndex = history.index
         }
-        Column(
-            Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = 4.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(15.dp),
-        ) {
+        sidebarReader(Modifier.weight(1f), scroll) {
             if (status.isNotBlank()) Text(status, color = warn, fontSize = 13.sp)
             if (history.live && !history.replay) ctrl.review?.let { completionCard(it) }
             if (stepCount <= 1 && ctrl.goal.isEmpty()) {

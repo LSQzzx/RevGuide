@@ -42,3 +42,5 @@
 - v1.4.1 · Reduced vertical scroll travel in Listing and Decompiler from three lines to one unit per standard notch. Added quarter-line, half-line and original-speed choices with fractional trackpad accumulation.
 
 - v1.4.2 · Give the report its own reader and wheel handling, cover the side gutters, add keyboard navigation, and expose copy and export without a clipped menu.
+
+- v1.4.3 · Matched the walkthrough and step questions to the report typography. Added wrapping step references, copyable excerpts and a scrollbar to both sidebar readers. Long replies open at the latest question.

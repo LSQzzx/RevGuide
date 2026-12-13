@@ -4,9 +4,9 @@ import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.*
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
@@ -44,6 +44,7 @@ fun Shell.stepAnchor(
     index: Int,
     address: String = s.offsetAddress,
     symbol: String = s.d.args.str("symbol"),
+    compact: Boolean = false,
     onClick: (() -> Unit)? = null,
 ) {
     val ids = desk.ctrl.visibleIndices
@@ -52,37 +53,41 @@ fun Shell.stepAnchor(
         if (pos == index)
             "${(pos+1).toString().padStart(2,'0')} / ${ids.size.toString().padStart(2,'0')}"
         else "#${index+1}"
-    val details =
-        listOf(symbol, address).filter { it.isNotBlank() }.distinct().joinToString("  ·  ")
-    val base = Modifier.fillMaxWidth().background(panel, RoundedCornerShape(12.dp))
+    val base = Modifier.fillMaxWidth()
     Column(
-        (if (onClick != null) hit(base, action = onClick) else base).padding(13.dp, 11.dp),
-        verticalArrangement = Arrangement.spacedBy(7.dp),
+        (if (onClick != null) hit(base, action = onClick) else base).padding(vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(number, color = accent, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
             Text(
-                stepTitle(s),
-                fontWeight = FontWeight.Medium,
-                maxLines = 2,
+                inlineText(stepTitle(s)),
+                Modifier.weight(1f),
+                style = readingHeadingStyle,
+                maxLines = if (compact) 2 else Int.MAX_VALUE,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
             )
             if (onClick != null) Glyph("out", 14, quiet)
         }
-        if (details.isNotBlank())
-            Text(
-                details,
-                color = quiet,
-                fontFamily = FontFamily.Monospace,
-                fontSize = 12.sp,
-                lineHeight = 18.sp,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
+        @OptIn(ExperimentalLayoutApi::class)
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            Text(number, color = accent, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+            for (label in listOf(symbol, address).filter { it.isNotBlank() }.distinct()) {
+                Text(
+                    label,
+                    color = quiet,
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
     }
 }
 
@@ -104,48 +109,36 @@ fun Shell.askButton(index: Int, short: Boolean = false) {
 }
 
 @Composable
-fun Shell.questionBubble(body: String) {
-    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-        SelectionContainer(
-            Modifier.widthIn(max = 520.dp)
-                .background(panel, RoundedCornerShape(18.dp))
-                .padding(16.dp, 11.dp)
-        ) {
-            Text(body, fontSize = 15.sp, lineHeight = 24.sp)
-        }
-    }
-}
-
-@Composable
 fun Shell.sideConversation(thread: QuestionThread) {
-    val scroll = rememberScrollState()
+    val busy = thread.sending.isNotEmpty()
+    val history = thread.history
+    val turns = history.size + if (busy) 1 else 0
+    val scroll = rememberLazyListState(initialFirstVisibleItemIndex = maxOf(0, turns - 1))
     val focus = remember { FocusRequester() }
     LaunchedEffect(thread) {
         withFrameNanos {}
         focus.requestFocus()
     }
-    val busy = thread.sending.isNotEmpty()
-    LaunchedEffect(thread.history.size, busy) {
-        withFrameNanos {}
-        if (thread.history.isNotEmpty() || busy) scroll.scrollTo(scroll.maxValue)
+    // Keep the question visible when a long reply replaces the pending indicator.
+    LaunchedEffect(history.size, busy) {
+        if (turns > 0) scroll.scrollToItem(turns - 1)
     }
-    Column(Modifier.fillMaxSize().padding(horizontal = 5.dp)) {
-        Spacer(Modifier.height(18.dp))
-        stepAnchor(thread.step, thread.index)
+    Column(Modifier.fillMaxSize()) {
+        Spacer(Modifier.height(14.dp))
+        Box(Modifier.padding(start = 4.dp, end = 12.dp)) {
+            stepAnchor(thread.step, thread.index, compact = true)
+        }
         Row(
-            Modifier.fillMaxWidth().padding(top = 15.dp, bottom = 8.dp),
+            Modifier.fillMaxWidth().padding(start = 4.dp, top = 6.dp, bottom = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Glyph("pin", 15, quiet)
             Text(t("sideScope"), fontSize = 12.sp, lineHeight = 18.sp, color = quiet)
         }
-        Column(
-            Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).padding(vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
-        ) {
-            if (thread.history.isEmpty() && !busy && thread.loaded) {
-                Text(t("sideTitle"), fontSize = 17.sp, fontWeight = FontWeight.Medium)
-                Text(t("sideIntro"), color = quiet, lineHeight = 23.sp)
+        sidebarReader(Modifier.weight(1f), scroll, maxOf(1, turns)) { index ->
+            if (turns == 0 && thread.loaded) {
+                reportHeading(t("sideTitle"))
+                reportBody(t("sideIntro"))
                 listOf("sideWhy", "sideProof", "sideExplain").forEach { id ->
                     Row(
                         hit(Modifier.fillMaxWidth()) {
@@ -157,23 +150,21 @@ fun Shell.sideConversation(thread: QuestionThread) {
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Glyph("sessions", 16, quiet)
-                        Text(t(id), Modifier.weight(1f))
+                        Text(t(id), Modifier.weight(1f), fontSize = 15.sp, lineHeight = 27.sp)
                         Glyph("out", 15, quiet)
                     }
                 }
-            }
-            for (turn in thread.history) {
+            } else if (index < history.size) {
+                val turn = history[index]
                 questionBubble(turn.question)
-                remember(turn.answer) { reportParts(turn.answer) }
-                    .forEach { part -> reportPart(part) }
+                reportBody(turn.answer)
                 copyButton(turn.answer)
-            }
-            if (busy) {
+            } else if (busy) {
                 questionBubble(thread.sending)
                 Text(t("sideSending"), color = quiet)
                 LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp), color = accent)
             }
-            if (thread.error.isNotBlank()) Text(thread.error, color = warn)
+            if (index == maxOf(0, turns - 1) && thread.error.isNotBlank()) Text(thread.error, color = warn)
         }
         TextButton({ desk.chat.back() }) { Text(t("sideBack"), color = accent) }
         Column(

@@ -1,4 +1,4 @@
-# RevGuide 1.4.2 dependency inventory
+# RevGuide 1.4.3 dependency inventory
 
 - Ghidra 12.1.2, revision c0f584b, is bundled under engine. Its LICENSE, licenses, module declarations, GPL directory and component sources are retained. RevGuide uses a separate launcher and adjusts the CodeBrowser template in memory. It does not modify the Ghidra engine source. Release archive and build sources are available at https://github.com/NationalSecurityAgency/ghidra/releases/tag/Ghidra_12.1.2_build
 - The two GNU demangler processes are separate executables. Their license and corresponding source are included in engine/GPL/DemanglerGnu. See native for the build commands. The ARM64 decompiler is compiled from engine/Ghidra/Features/Decompiler/src/decompile/cpp using clang and macOS zlib.
