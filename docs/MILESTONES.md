@@ -35,3 +35,5 @@
 - v1.3.2 · Check the 19-event legacy projection, continued recording, branch boundaries, bilingual tool descriptions and native tool attempts against the compiled fixture.
 
 - v1.3.3 · Exercise early completion, unsupported citations, a missing input, single-step behavior, persistence and continued native analysis in one session.
+
+- v1.4.0 · Review workspace. Verify separate conversations, native replay, cross-session isolation, report wheel scrolling, hovered step questions, compact layout and local model compatibility. Keep the original sidebar width when expanding it again.
