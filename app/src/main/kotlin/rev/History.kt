@@ -262,9 +262,19 @@ fun Shell.timeline() {
     if (steps.isEmpty() || visible.isEmpty()) return
     val position = visible.indexOf(index).coerceAtLeast(0)
     val available = !desk.busy
-    fun seek(i: Int) {
+    fun select(step: Int) {
         h.replay = false
-        desk.work { h.seek(visible[i.coerceIn(0, visible.lastIndex)]) }
+        if (desk.busy || desk.closing) {
+            h.preview = -1
+            return
+        }
+        desk.work {
+            try {
+                h.seek(step)
+            } finally {
+                h.preview = -1
+            }
+        }
     }
     Column(
         Modifier.fillMaxSize().padding(horizontal = 14.dp),
@@ -274,7 +284,7 @@ fun Shell.timeline() {
             Glyph("timeline", 15, quiet)
             Text(t("timeline"), Modifier.padding(start = 7.dp), fontSize = 12.sp, color = quiet)
             Spacer(Modifier.weight(1f))
-            tool("prev", enabled = position > 0 && available) { seek(position - 1) }
+            tool("prev", enabled = position > 0 && available) { select(visible[position - 1]) }
             tool(if (h.replay) "pause" else "play", enabled = available && visible.size > 1) {
                 when {
                     h.replay -> h.replay = false
@@ -287,7 +297,7 @@ fun Shell.timeline() {
                 }
             }
             tool("step", t("stepNext"), enabled = position < visible.lastIndex && available) {
-                seek(position + 1)
+                select(visible[position + 1])
             }
             Text(
                 (if (h.speed % 1f == 0f) h.speed.toInt().toString() else h.speed.toString()) + "×",
@@ -318,17 +328,16 @@ fun Shell.timeline() {
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
             }
-            Slider(
-                position.toFloat(),
-                {
+            StepSlider(
+                position = position,
+                visible = visible,
+                enabled = available,
+                preview = { step ->
                     h.replay = false
-                    h.preview = visible[it.toInt().coerceIn(0, visible.lastIndex)]
+                    h.preview = step
                 },
-                enabled = available && visible.size > 1,
-                valueRange = 0f..maxOf(1, visible.lastIndex).toFloat(),
-                onValueChangeFinished = { if (h.preview >= 0) seek(visible.indexOf(h.preview)) },
+                commit = ::select,
                 modifier = Modifier.weight(1f).height(28.dp),
-                steps = if (visible.size in 3..50) visible.size - 2 else 0,
                 colors =
                     SliderDefaults.colors(
                         thumbColor = fg,
@@ -363,7 +372,7 @@ fun Shell.timeline() {
                 }
             val dwell = (1600 + words * 34).coerceAtMost(9000)
             kotlinx.coroutines.delay((dwell / h.speed).toLong())
-            if (position < visible.lastIndex && !desk.busy)
+            if (h.replay && position < visible.lastIndex && !desk.busy)
                 desk.work { h.seek(visible[position + 1]) }
             else h.replay = false
         }
