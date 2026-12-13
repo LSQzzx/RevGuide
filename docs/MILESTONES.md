@@ -43,3 +43,5 @@
 - v1.4.2 · Check the mounted report in history after a restart, including page switches, margins, fractional input, scope changes, scroll restoration and cursor isolation.
 
 - v1.4.3 · Share report rendering with both assistant tabs. Check rich replies, navigation, narrow widths and independent scrolling with the source-built demo.
+
+- v1.4.4 · Publish the source and user guide, then verify the first GitHub Actions release with Apple Silicon DMG and SHA-256 assets.

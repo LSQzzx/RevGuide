@@ -44,3 +44,5 @@
 - v1.4.2 · Give the report its own reader and wheel handling, cover the side gutters, add keyboard navigation, and expose copy and export without a clipped menu.
 
 - v1.4.3 · Matched the walkthrough and step questions to the report typography. Added wrapping step references, copyable excerpts and a scrollbar to both sidebar readers. Long replies open at the latest question.
+
+- v1.4.4 · Added an illustrated quick start, Apache 2.0 license and tag-based macOS release workflow. Installers now include the user guide and license files. Checksum files work directly in the download directory.

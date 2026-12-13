@@ -1,13 +1,19 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-disk=dist/RevGuide-1.4.3-arm64.dmg
+version=$(scripts/version)
+disk="dist/RevGuide-$version-arm64.dmg"
 stage=$(mktemp -d "$PWD/build/installer.XXXXXX")
 mkdir "$stage/volume"
-ditto "${REV_APP_DIR:-dist}/RevGuide.app" "$stage/volume/RevGuide.app"
+app="${REV_APP_DIR:-dist}/RevGuide.app"
+[[ $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist") == "$version" ]] || {
+  echo "Rebuild RevGuide.app for $version before imaging" >&2
+  exit 1
+}
+ditto "$app" "$stage/volume/RevGuide.app"
 ln -s /Applications "$stage/volume/Applications"
-cp README.md "$stage/volume/"
+cp LICENSE docs/THIRD_PARTY.md docs/USER_GUIDE.md "$stage/volume/"
 hdiutil create -volname RevGuide -fs HFS+ -format UDZO -srcfolder "$stage/volume" "$stage/RevGuide.dmg"
 hdiutil verify "$stage/RevGuide.dmg"
 mv "$stage/RevGuide.dmg" "$disk"
-shasum -a 256 "$disk" > "$disk.sha256"
+(cd dist && shasum -a 256 "${disk##*/}" > "${disk##*/}.sha256")

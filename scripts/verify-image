@@ -1,7 +1,9 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-disk=dist/RevGuide-1.4.3-arm64.dmg
+version=$(scripts/version)
+disk="dist/RevGuide-$version-arm64.dmg"
+(cd dist && shasum -a 256 -c "${disk##*/}.sha256")
 mount=$(mktemp -d /tmp/revguide-image.XXXXXX)
 hdiutil attach -readonly -nobrowse -mountpoint "$mount" "$disk"
 eject_image() {
@@ -17,4 +19,8 @@ eject_image() {
 trap eject_image EXIT
 app="$mount/RevGuide.app"
 codesign --verify --strict "$app"
+[[ $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist") == "$version" ]]
+lipo -verify_arch arm64 "$app/Contents/MacOS/RevGuide"
+cmp LICENSE "$app/Contents/app/LICENSE"
+cmp docs/THIRD_PARTY.md "$app/Contents/app/THIRD_PARTY.md"
 env -u JAVA_HOME PATH=/usr/bin:/bin REV_FORMATS=1 REV_PIPELINE=1 REV_EDITS=1 REV_KEYS=1 "$app/Contents/MacOS/RevGuide" --smoke "$PWD/build/demo"
