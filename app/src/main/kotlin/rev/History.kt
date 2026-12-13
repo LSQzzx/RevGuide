@@ -200,8 +200,15 @@ class History(val desk: Desk) {
         require(b.id != b.sample && desk.current?.id != b.id)
         val file = host.project.projectData.getFile(b.path)
         db.transaction {
-            for (table in listOf("pending", "ancestry", "sessions", "steps", "usage_total")) db
-                .exec("DELETE FROM $table WHERE branch=?", b.id)
+            for (table in
+                listOf(
+                    "pending",
+                    "ancestry",
+                    "sessions",
+                    "session_checks",
+                    "steps",
+                    "usage_total",
+                )) db.exec("DELETE FROM $table WHERE branch=?", b.id)
             db.exec("DELETE FROM branches WHERE id=?", b.id)
         }
         desk.branches = db.branches()

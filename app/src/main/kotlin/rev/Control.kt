@@ -9,6 +9,9 @@ class Control(val desk: Desk) {
     val steps = mutableStateListOf<Step>()
     private var log = StepLog()
     private var attempt: Attempt? = null
+    var review by mutableStateOf<OpenCheck?>(null)
+        private set
+
     val writeConflicts = mutableStateListOf<Step>()
 
     fun storedNumber(index: Int) = log.storedNumber(index)
@@ -110,6 +113,7 @@ class Control(val desk: Desk) {
         if (s.id.isNotEmpty()) ui.prefs["session.$branch"] = s.id
         goal = s.goal
         state = s.state
+        review = s.review
         input = ""
         memory = Memory()
         attempt = null
@@ -120,7 +124,7 @@ class Control(val desk: Desk) {
         val rows = store.historyRows(branch)
         steps.addAll(log.load(rows))
         for ((_, s) in rows) if (s.failure && s.d.op in writes) writeConflicts.add(s)
-        sessions = store.sessions(branch)
+        sessions = store.sessions(branch).map { it.withReview(steps) }
         (sessions.find { it.id == ui.prefs["session.$branch"] } ?: sessions.firstOrNull())?.let(
             ::resume
         )
@@ -137,8 +141,8 @@ class Control(val desk: Desk) {
     fun persist() {
         if (session.isNotEmpty()) {
             ui.prefs["session.$branch"] = session
-            store.session(branch, session, goal, state)
-            sessions = store.sessions(branch)
+            store.session(branch, session, goal, state, review)
+            sessions = store.sessions(branch).map { it.withReview(steps) }
         }
     }
 
@@ -156,6 +160,7 @@ class Control(val desk: Desk) {
         session = ""
         memory = Memory()
         attempt = null
+        review = null
         log = StepLog()
         writeConflicts.clear()
         steps.clear()
@@ -178,7 +183,7 @@ class Control(val desk: Desk) {
             return
         }
         if (input.isNotBlank()) {
-            if (state in listOf("finish", "stopped")) {
+            if (state == "stopped") {
                 session = ""
                 goal = ""
             }
@@ -189,8 +194,9 @@ class Control(val desk: Desk) {
             ui.status = ui.t("direct")
             return
         }
-        if (state == "finish" || state == "stopped") {
+        if (state == "stopped") {
             session = ""
+            review = null
             memory = Memory()
             attempt = null
             desk.guide.clear()
@@ -238,10 +244,10 @@ class Control(val desk: Desk) {
         val visible = visibleIndices.toSet()
         fun prompt(budget: Int) =
             memory.prompt(goal, desk.info, ui.location, steps, budget, visible)
-        val last = attempt ?: return prompt(limit)
+        val notes = listOfNotNull(review?.feedback(), attempt?.feedback()).joinToString("\n")
+        if (notes.isEmpty()) return prompt(limit)
         val feedback =
-            Tokens.prefix(last.feedback(), minOf((limit - 136).coerceAtLeast(0), limit / 3, 240)) +
-                "\n"
+            Tokens.prefix(notes, minOf((limit - 136).coerceAtLeast(0), limit / 3, 480)) + "\n"
         return Tokens.prefix(
             feedback + prompt(maxOf(128, limit - Tokens.count(feedback) - 4)),
             limit,
@@ -257,6 +263,7 @@ class Control(val desk: Desk) {
         state = "working"
         persist()
         var revision = desk.bridge.p.modificationNumber
+        val gate = CompletionGate(review)
         engine.run(
             model,
             {
@@ -265,6 +272,20 @@ class Control(val desk: Desk) {
                 context(promptLimit).also { promptSize = Tokens.count(it) }
             },
             single,
+            acceptFinish = { proposal ->
+                val accepted = gate.accept(proposal, steps, visibleIndices.toSet())
+                review = gate.review
+                if (!accepted) {
+                    attempt = null
+                    ui.status = ""
+                    if (gate.shouldPause || single) {
+                        engine.paused = true
+                        state = if (review?.kind == "blocked") "blocked" else "partial"
+                    }
+                    persist()
+                }
+                accepted
+            },
         ) action@{ raw ->
             val refs = (raw.args["evidence"] as? JsonArray).orEmpty().map { it.jsonPrimitive.int }
             val valid = refs.filter { it - 1 in visibleIndices }
@@ -363,6 +384,13 @@ class Control(val desk: Desk) {
                 if (memory.repeats >= 4) ui.status += "\n" + ui.t("repeated")
                 desk.guide.restore(h.index, desk.guide.follow && ui.page == "browser")
                 return@action result
+            }
+            if (review != null) {
+                gate.progress()
+                if (review != gate.review) {
+                    review = gate.review
+                    persist()
+                }
             }
             if (writing)
                 writeConflicts.removeAll {

@@ -222,6 +222,9 @@ fun Shell.composer(homePage: Boolean, focus: FocusRequester = remember { FocusRe
                                     dragging -> "drop"
                                     homePage -> "draft"
                                     readOnly -> "history"
+                                    ctrl.session.isNotBlank() &&
+                                        ctrl.state in listOf("finish", "blocked", "partial") ->
+                                        "followUp"
                                     else -> "direct"
                                 }
                             ),
@@ -342,6 +345,46 @@ fun Shell.composer(homePage: Boolean, focus: FocusRequester = remember { FocusRe
 }
 
 @Composable
+private fun Shell.completionCard(check: OpenCheck) {
+    val ctrl = desk.ctrl
+    Column(
+        Modifier.fillMaxWidth()
+            .background(warn.copy(alpha = .09f), RoundedCornerShape(10.dp))
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp),
+    ) {
+        Text(
+            t(
+                if (ctrl.running) "checkingGoal"
+                else if (check.kind == "partial") "goalGap" else check.kind
+            ),
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 14.sp,
+            color = warn,
+        )
+        if (check.detail.isNotBlank())
+            Text(
+                (if (check.kind == "partial") t("unverified") + " · " else "") + check.detail,
+                fontSize = 13.sp,
+                lineHeight = 19.sp,
+            )
+        if (!ctrl.running && check.next.isNotBlank())
+            Text(t("nextAim") + " · " + check.next, fontSize = 13.sp, lineHeight = 19.sp)
+        if (!ctrl.running) {
+            Text(t("resumeHelp"), color = quiet, fontSize = 12.sp, lineHeight = 17.sp)
+            Button(
+                onClick = { ctrl.start() },
+                enabled = !desk.busy && !desk.history.replay,
+                colors = ButtonDefaults.buttonColors(backgroundColor = fg, contentColor = bg),
+                shape = RoundedCornerShape(8.dp),
+            ) {
+                Text(t("resumeCheck"), fontSize = 13.sp)
+            }
+        }
+    }
+}
+
+@Composable
 fun Shell.controls() {
     val ctrl = desk.ctrl
     val history = desk.history
@@ -358,7 +401,7 @@ fun Shell.controls() {
             Box(
                 Modifier.size(6.dp)
                     .background(
-                        if (!history.live) warn
+                        if (!history.live || ctrl.review != null) warn
                         else if (ctrl.running || desk.current != null) positive else quiet,
                         CircleShape,
                     )
@@ -367,7 +410,13 @@ fun Shell.controls() {
             tool("close", t("agent")) { toggle("right") }
         }
         val scroll = rememberScrollState()
-        LaunchedEffect(history.index, desk.current, ctrl.session, desk.guide.frame?.phase) {
+        LaunchedEffect(
+            history.index,
+            desk.current,
+            ctrl.session,
+            ctrl.review,
+            desk.guide.frame?.phase,
+        ) {
             scroll.scrollTo(0)
         }
         Column(
@@ -375,6 +424,7 @@ fun Shell.controls() {
             verticalArrangement = Arrangement.spacedBy(15.dp),
         ) {
             if (status.isNotBlank()) Text(status, color = warn, fontSize = 13.sp)
+            if (history.live && !history.replay) ctrl.review?.let { completionCard(it) }
             if (stepCount <= 1 && ctrl.goal.isEmpty()) {
                 Text(t("helper"), fontSize = 17.sp, fontWeight = FontWeight.Medium)
                 Text(t("providerHelp"), color = quiet, fontSize = 13.sp)

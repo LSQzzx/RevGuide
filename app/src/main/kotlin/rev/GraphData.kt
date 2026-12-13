@@ -98,7 +98,8 @@ fun evidenceGraph(
                         "o$i",
                         s.d.objective.ifBlank { s.d.op },
                         s.offsetAddress,
-                        if (s.failure) "error" else "finish",
+                        if (s.failure) "error"
+                        else if (s.openCheck != null) "pending" else "finish",
                         i,
                         if (s.d.op == "finish") "report" else "annotation",
                         s.d.assessment.ifBlank { s.result.take(160) },

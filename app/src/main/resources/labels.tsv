@@ -243,3 +243,13 @@ tool.saved|Checkpoint saved|已保存程序状态
 tool.noAddress|No address supplied|未提供地址
 tool.end|End of results|已到列表末尾
 tool.history|RevGuide history|RevGuide 历史记录
+partial|Partial findings|阶段性结论
+blocked|Waiting for more information|等待补充信息
+checkCoverage|The model did not confirm all parts of the goal.|模型未确认是否已回答全部问题
+checkEvidence|Missing or invalid evidence citations|结论缺少有效的证据引用
+checkingGoal|Checking the remaining questions…|正在核对未解决的问题…
+unverified|Still unverified|尚未证实
+resumeHelp|Continue with this session’s evidence, or add more detail below.|可沿用本会话的证据继续分析，也可先在下方补充信息。
+resumeCheck|Continue analysis|继续分析
+followUp|Ask a follow-up in this session…|在当前会话中追问或补充信息…
+goalGap|The model proposed finishing with an open question|模型申请结束时，仍有问题待核实

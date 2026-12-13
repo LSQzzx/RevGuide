@@ -70,7 +70,8 @@ fun Shell.guideBar() {
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
-                        (if (current.phase == "inspecting") "" else "#${l.number}  ") + t(d.op),
+                        (if (current.phase == "inspecting") "" else "#${l.number}  ") +
+                            t(l.step.displayOp),
                         color = accent,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 12.sp,
@@ -88,6 +89,7 @@ fun Shell.guideBar() {
                 Text(
                     when {
                         l.step.failure -> l.step.result
+                        l.step.openCheck != null -> l.step.openCheck!!.next.ifBlank { t("partial") }
                         l.step.d.op == "finish" -> t("summaryHint")
                         current.phase == "reviewing" ->
                             l.conclusion.ifBlank { current.lesson.review?.observation.orEmpty() }
@@ -175,7 +177,7 @@ fun Shell.lessonPanel() {
                 fontSize = 13.sp,
                 color = accent,
             )
-        Text(t(d.op), modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+        Text(t(s.displayOp), modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
         Text(
             t(if (s.failure) "failedOp" else f.phase),
             fontSize = 12.sp,
@@ -244,7 +246,8 @@ fun Shell.lessonPanel() {
     }
     if (!pending) {
         note("finding", l.conclusion, true)
-        note("nextAim", l.next)
+        if (s.openCheck == null || !desk.history.live || ctrl.review == null)
+            note("nextAim", l.next)
     }
     if (s.refs.isNotEmpty()) {
         Text(t("sourceSteps"), color = quiet, fontSize = 12.sp)
@@ -255,7 +258,7 @@ fun Shell.lessonPanel() {
             for (n in s.refs.filter { it - 1 in ctrl.visibleIndices }) {
                 val evidence = ctrl.steps.getOrNull(n - 1) ?: continue
                 Text(
-                    "#$n  " + t(evidence.d.op) + " ↗",
+                    "#$n  " + t(evidence.displayOp) + " ↗",
                     hit { jump(n - 1) }.background(panel).padding(8.dp),
                     fontSize = 12.sp,
                     color = accent,
