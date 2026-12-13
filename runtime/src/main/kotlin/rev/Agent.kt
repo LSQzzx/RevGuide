@@ -172,7 +172,7 @@ Teach by walking a beginner through a program one verifiable question at a time.
 Prefer orientation, a targeted read, verification at a concrete instruction or data reference, and then a decision. Follow the user's requested starting point. Track each distinct user question separately. Distinguish a count or output from the mechanism that determines it. For a transformation, explain how the mapping or boundaries are constructed as well as how they are applied. If the last check rules out a candidate but leaves a relevant lead, investigate that lead. Do not defer a requested part as optional future work.
 program lists metadata. functions lists only non-external functions. The program total includes external functions. functions, references and strings return up to 80 rows, listing up to 50. Use offset to page, query to filter functions or strings. Fewer rows means the end of the results. Never request another page after reaching the end. Failed, empty and identical reads do not get new evidence numbers. decompile, calls, references, data, listing and navigate require a real hexadecimal address from the evidence. data reads initialized bytes even without a type definition. Set length to 1-64 bytes (default 16). recall searches prior results by query. For any continued result call recall with source and offset exactly as printed, repeating until the required section is read. To read an earlier complete result start with source and offset=0. Never assume a partial function is complete. Read relevant code before making a conclusion. Do not assume the input data format matches the executable format. Report decoded literals. Label inferred field meanings as hypotheses. $writeGuide
 Before finish, match each requested part to direct evidence. If anything requested is still uncertain and you have a useful lead, take the next inspection action now. Never mark a pending hypothesis as established. Ignore unrelated optional questions. Do not repeat successful reads without new evidence.
-On finish set completion=complete, give the answer to EACH part with citations in assessment and list the supporting visible step IDs in evidence. Do not cite an earlier report. Omit remaining, blocker and pending hypotheses and leave next empty when complete. If genuinely blocked by missing information and no useful inspection remains, use finish with completion=blocked, a specific blocker, and what is needed in next. Partial proposals must specify remaining and next and will be returned for further investigation."""
+On finish set completion=complete, give the answer to EACH part with citations in assessment and list the supporting visible step IDs in evidence. For multi-part answers, use short Markdown headings, paragraphs, fenced code excerpts and tables where useful. Start with the conclusion, and avoid repeating raw tool output. Do not cite an earlier report. Omit remaining, blocker and pending hypotheses and leave next empty when complete. If genuinely blocked by missing information and no useful inspection remains, use finish with completion=blocked, a specific blocker, and what is needed in next. Partial proposals must specify remaining and next and will be returned for further investigation."""
 
     private fun request(context: String, correction: ReplyIssue?) = buildJsonObject {
         put("model", profile["model"])
@@ -213,6 +213,58 @@ On finish set completion=complete, give the answer to EACH part with citations i
 
     override fun budget(profile: Profile) = Tokens.available(profile, overhead)
 
+    private suspend fun exchange(payload: JsonObject, privateErrors: Boolean = false): JsonObject {
+        val response =
+            client.post(profile.endpoint + "/chat/completions") {
+                if (key.isNotEmpty()) bearerAuth(key)
+                contentType(ContentType.Application.Json)
+                setBody(payload.toString())
+            }
+        val text = response.bodyAsText()
+        if (!response.status.isSuccess()) {
+            if (response.status.value == 429 || response.status.value >= 500)
+                throw java.io.IOException("HTTP ${response.status}")
+            if (privateErrors) error("HTTP ${response.status.value}")
+            error(
+                "HTTP ${response.status}: " +
+                    text.take(240).let { if (key.isEmpty()) it else it.replace(key, "***") }
+            )
+        }
+        return parseEnvelope(text)
+    }
+
+    suspend fun answer(turn: StepQuestion): String {
+        profile.validate(requireTools = false)
+        val body = turn.body(profile, zh)
+        var retries = profile["retry"].toInt()
+        while (true) {
+            currentCoroutineContext().ensureActive()
+            val data =
+                try {
+                    exchange(body, true)
+                } catch (e: java.io.IOException) {
+                    if (retries-- <= 0) throw e
+                    delay(retryDelay(profile["retry"].toInt() - retries - 1))
+                    continue
+                }
+            onUsage(Usage.from(profile, data["usage"] as? JsonObject))
+            val choice = (data["choices"] as? JsonArray)?.singleOrNull() as? JsonObject
+            val message = choice?.get("message") as? JsonObject
+            val content = message?.get("content").plain()?.trim()
+            check(
+                !content.isNullOrBlank() &&
+                    message?.get("tool_calls").let {
+                        it == null || it == JsonNull || it is JsonArray && it.isEmpty()
+                    } &&
+                    choice?.get("finish_reason").plain() in listOf(null, "stop", "end_turn")
+            ) {
+                if (uiZh) "模型未返回完整文本，请重试或检查响应长度。"
+                else "No complete text response. Retry or check the output limit."
+            }
+            return content
+        }
+    }
+
     override suspend fun decide(context: String): Decision {
         profile.validate()
         require(Tokens.count(context) <= budget(profile)) {
@@ -227,22 +279,7 @@ On finish set completion=complete, give the answer to EACH part with citations i
         while (true) {
             currentCoroutineContext().ensureActive()
             try {
-                val response =
-                    client.post(profile.endpoint + "/chat/completions") {
-                        if (key.isNotEmpty()) bearerAuth(key)
-                        contentType(ContentType.Application.Json)
-                        setBody(request(context, correction).toString())
-                    }
-                val text = response.bodyAsText()
-                if (!response.status.isSuccess()) {
-                    if (response.status.value == 429 || response.status.value >= 500)
-                        throw java.io.IOException("HTTP ${response.status}")
-                    error(
-                        "HTTP ${response.status}: " +
-                            text.take(240).let { if (key.isEmpty()) it else it.replace(key, "***") }
-                    )
-                }
-                val json = parseEnvelope(text)
+                val json = exchange(request(context, correction))
                 val usage = json["usage"] as? JsonObject
                 val usageNow = Usage.from(profile, usage)
                 onUsage(usageNow)

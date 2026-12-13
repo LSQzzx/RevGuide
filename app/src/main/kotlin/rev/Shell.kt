@@ -70,10 +70,10 @@ class Shell(val host: Host, val home: File, val prefs: Properties) {
     fun t(id: String) = labels[id]?.get(if (zh) 2 else 1) ?: id
 
     val bg
-        get() = if (dark) Color(0xff212121) else Color(0xffffffff)
+        get() = if (dark) Color(0xff202122) else Color(0xffffffff)
 
     val panel
-        get() = if (dark) Color(0xff2b2b2b) else Color(0xfff7f7f7)
+        get() = if (dark) Color(0xff292a2d) else Color(0xfff5f6f7)
 
     val fg
         get() = if (dark) Color(0xffececec) else Color(0xff202020)
@@ -109,6 +109,37 @@ class Shell(val host: Host, val home: File, val prefs: Properties) {
     var attached by mutableStateOf<File?>(null)
     var dragging by mutableStateOf(false)
 
+    private var sideTimer: javax.swing.Timer? = null
+    private var sideWidth: Int? = null
+
+    private fun animateSidebar() {
+        sideTimer?.stop()
+        val from = left.dividerLocation.coerceAtLeast(0)
+        val target =
+            if (sideOpen)
+                (prefs.getProperty("size.left")?.toIntOrNull() ?: 246).coerceIn(
+                    185,
+                    maxOf(185, left.width / 3),
+                )
+            else 78
+        val start = System.nanoTime()
+        sideTimer =
+            javax.swing
+                .Timer(15) { e ->
+                    val t = ((System.nanoTime() - start) / 210_000_000.0).coerceIn(0.0, 1.0)
+                    val remain = 1.0 - t
+                    sideWidth =
+                        if (t < 1) (target + (from - target) * remain * remain * remain).toInt()
+                        else null
+                    if (t >= 1) (e.source as javax.swing.Timer).stop()
+                    arrange()
+                }
+                .apply {
+                    initialDelay = 0
+                    start()
+                }
+    }
+
     fun toggle(id: String) {
         when (id) {
             "left" -> sideOpen = !sideOpen
@@ -121,7 +152,7 @@ class Shell(val host: Host, val home: File, val prefs: Properties) {
                 "right" -> agentOpen
                 else -> timeOpen
             }.toString()
-        arrange()
+        if (id == "left" && mounted) animateSidebar() else arrange()
     }
 
     fun showAgent() {
@@ -229,7 +260,7 @@ class Shell(val host: Host, val home: File, val prefs: Properties) {
                 resizeWeight = if (id == "left") 0.0 else 1.0
                 minimumSize = Dimension(0, 0)
                 addPropertyChangeListener(JSplitPane.DIVIDER_LOCATION_PROPERTY) {
-                    if (mounted && !layingOut && dividerSize > 0) {
+                    if (mounted && !layingOut && dividerSize > 0 && sideWidth == null) {
                         val px =
                             if (id == "left") dividerLocation
                             else (if (vertical) height else width) - dividerLocation - dividerSize
@@ -273,9 +304,15 @@ class Shell(val host: Host, val home: File, val prefs: Properties) {
                 split.doLayout()
                 split.validate()
             }
-            place(left, left.leftComponent, sideOpen, 240, 185, left.width / 3)
-            place(right, right.rightComponent, analyzing && agentOpen, 356, 265, right.width - 430)
-            place(bottom, bottom.bottomComponent, analyzing && timeOpen, 86, 80, bottom.height / 3)
+            if (sideWidth != null || !sideOpen) {
+                left.leftComponent.isVisible = true
+                left.leftComponent.minimumSize = Dimension(0, 0)
+                left.dividerSize = 0
+                left.dividerLocation = sideWidth ?: 78
+                left.doLayout()
+            } else place(left, left.leftComponent, true, 246, 185, left.width / 3)
+            place(right, right.rightComponent, analyzing && agentOpen, 366, 265, right.width - 430)
+            place(bottom, bottom.bottomComponent, analyzing && timeOpen, 98, 86, bottom.height / 3)
         } finally {
             layingOut = false
         }
@@ -299,7 +336,7 @@ class Shell(val host: Host, val home: File, val prefs: Properties) {
         val stage =
             JPanel(BorderLayout()).apply {
                 add(
-                    compose { header() }.apply { preferredSize = Dimension(450, 48) },
+                    compose { header() }.apply { preferredSize = Dimension(450, 56) },
                     BorderLayout.NORTH,
                 )
                 add(cards)
@@ -327,6 +364,7 @@ class Shell(val host: Host, val home: File, val prefs: Properties) {
         shortcut("meta shift F") { goto("search") }
         shortcut("meta ENTER") {
             when {
+                analyzing && agentOpen && desk.chat.pinned != null -> desk.chat.send()
                 desk.ctrl.running -> desk.ctrl.interrupt(false)
                 page == "home" -> submitDraft()
                 analyzing -> desk.ctrl.start()
@@ -581,14 +619,17 @@ class Shell(val host: Host, val home: File, val prefs: Properties) {
                         }
                     }
                     if (ctrl.sessions.isEmpty()) Text(t("noData"))
-                    val conflicts = ctrl.writeConflicts.filter { it.session==ctrl.session }
+                    val conflicts = ctrl.writeConflicts.filter { it.session == ctrl.session }
                     if (conflicts.isNotEmpty()) Text(t("review"))
                     conflicts.forEach { s ->
-                        Text(attemptNotice(Attempt(s)),color=gold,fontSize=13.sp)
-                        if(s.d.at.isNotBlank()) TextButton({
-                            goto("browser")
-                            desk.work { desk.bridge.focus(s.d.at) }
-                        }) { Text(s.d.at+" ↗") }
+                        Text(attemptNotice(Attempt(s)), color = gold, fontSize = 13.sp)
+                        if (s.d.at.isNotBlank())
+                            TextButton({
+                                goto("browser")
+                                desk.work { desk.bridge.focus(s.d.at) }
+                            }) {
+                                Text(s.d.at + " ↗")
+                            }
                     }
                 }
                 "settings" -> {

@@ -17,6 +17,11 @@ class Control(val desk: Desk) {
     fun storedNumber(index: Int) = log.storedNumber(index)
 
     var goal by mutableStateOf("")
+    var reportRow = 0
+    var reportOffset = 0
+    var fullReport by mutableStateOf(false)
+    var guideScroll = 0
+    var guideIndex = -1
     var input by mutableStateOf("")
     val visibleIndices by derivedStateOf {
         sessionIndices(steps, session, sessions.map { it.id }.toSet())
@@ -85,11 +90,12 @@ class Control(val desk: Desk) {
         }
     }
 
-    fun chooseSession(s: Session) {
+    fun chooseSession(s: Session, target: Branch? = desk.current) {
         if (desk.busy || running) return
         desk.work {
-            if (!desk.history.live) desk.select(requireNotNull(desk.current))
-            resume(s)
+            if (!desk.history.live || target?.id != desk.current?.id)
+                desk.select(requireNotNull(target))
+            resume(sessions.find { it.id == s.id } ?: s)
             val last =
                 visibleIndices.lastOrNull {
                     steps[it].session == s.id && steps[it].d.at.isNotEmpty()
@@ -105,6 +111,12 @@ class Control(val desk: Desk) {
     }
 
     fun resume(s: Session) {
+        desk.chat.reset()
+        fullReport = false
+        reportRow = 0
+        reportOffset = 0
+        guideIndex = -1
+        guideScroll = 0
         usage = if (s.id.isBlank()) Usage() else store.usage(branch, s.id)
         promptSize = 0
         promptLimit = 0
@@ -125,6 +137,7 @@ class Control(val desk: Desk) {
         steps.addAll(log.load(rows))
         for ((_, s) in rows) if (s.failure && s.d.op in writes) writeConflicts.add(s)
         sessions = store.sessions(branch).map { it.withReview(steps) }
+        desk.refreshProjects()
         (sessions.find { it.id == ui.prefs["session.$branch"] } ?: sessions.firstOrNull())?.let(
             ::resume
         )
@@ -143,6 +156,7 @@ class Control(val desk: Desk) {
             ui.prefs["session.$branch"] = session
             store.session(branch, session, goal, state, review)
             sessions = store.sessions(branch).map { it.withReview(steps) }
+            desk.refreshProjects()
         }
     }
 
@@ -153,6 +167,12 @@ class Control(val desk: Desk) {
     }
 
     fun reset() {
+        desk.chat.reset()
+        fullReport = false
+        reportRow = 0
+        reportOffset = 0
+        guideIndex = -1
+        guideScroll = 0
         usage = Usage()
         promptSize = 0
         promptLimit = 0

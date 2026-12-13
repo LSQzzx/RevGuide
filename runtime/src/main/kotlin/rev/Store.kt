@@ -38,6 +38,11 @@ class Store(val home: File) : AutoCloseable {
         exec(
             "CREATE TABLE IF NOT EXISTS session_checks(branch TEXT,session TEXT PRIMARY KEY,kind TEXT,detail TEXT,lead TEXT,after_step INTEGER)"
         )
+        exec(
+            """CREATE TABLE IF NOT EXISTS questions(branch TEXT NOT NULL,session TEXT NOT NULL,
+            seq INTEGER NOT NULL,question TEXT NOT NULL,answer TEXT NOT NULL)"""
+        )
+        exec("CREATE INDEX IF NOT EXISTS questions_by_step ON questions(branch,session,seq)")
         exec("CREATE TABLE IF NOT EXISTS pending(branch TEXT PRIMARY KEY, detail TEXT)")
         exec("CREATE TABLE IF NOT EXISTS ancestry(branch TEXT PRIMARY KEY,parent TEXT,seq INT)")
         exec(

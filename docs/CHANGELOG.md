@@ -36,3 +36,5 @@
 - v1.3.2 · Keep failed, empty and unchanged reads out of playback. Reuse existing evidence links, separate conflicts from steps, and display the actual Ghidra operation, target and measured output in the assistant and reports. Clarify internal function pagination.
 
 - v1.3.3 · Check completion proposals before ending analysis. Show open questions, preserve follow-up context and require fresh citations for unfinished work. Carry outstanding checks across restarts without creating empty timeline steps.
+
+- v1.4.0 · Added animated project folders and a compact icon rail, a scrollable report with report-range controls, per-step side conversations, and hoverable timeline nodes. Removed the redundant recent-steps list. The side panel retains tool output and native evidence navigation.

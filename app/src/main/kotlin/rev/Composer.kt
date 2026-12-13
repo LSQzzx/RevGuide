@@ -1,5 +1,7 @@
 package rev
 
+import androidx.compose.animation.*
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.interaction.*
@@ -38,12 +40,12 @@ fun Shell.header() {
             }
         }
     Row(
-        drag.fillMaxSize().padding(start = if (sideOpen) 14.dp else 82.dp, end = 12.dp),
+        drag.fillMaxSize().padding(start = 18.dp, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (!sideOpen) tool("sidebar") { toggle("left") }
         if (analyzing) {
+            Glyph("folder", 16, quiet)
             Text(
                 sample,
                 color = quiet,
@@ -52,7 +54,7 @@ fun Shell.header() {
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.widthIn(max = 120.dp),
             )
-            Text("/", color = quiet.copy(.6f))
+            Glyph("chevron", 14, quiet)
         }
         Text(
             t(page),
@@ -63,7 +65,8 @@ fun Shell.header() {
         )
         Spacer(Modifier.weight(1f))
         if (analyzing) {
-            if (location.isNotEmpty())
+            if (page == "report") reportActions()
+            else if (location.isNotEmpty())
                 Text(
                     location,
                     Modifier.widthIn(max = 120.dp),
@@ -388,6 +391,7 @@ private fun Shell.completionCard(check: OpenCheck) {
 fun Shell.controls() {
     val ctrl = desk.ctrl
     val history = desk.history
+    val pin = desk.chat.pinned
     val stepCount = ctrl.visibleIndices.size
     Column(Modifier.fillMaxSize().padding(horizontal = 15.dp)) {
         Row(
@@ -407,8 +411,51 @@ fun Shell.controls() {
                     )
             )
             Text(t(if (history.live) ctrl.state else "history"), fontSize = 12.sp, color = quiet)
+            if (pin != null && ctrl.running) tool("pause") { ctrl.interrupt(false) }
             tool("close", t("agent")) { toggle("right") }
         }
+        if (stepCount > 0) {
+            Row(
+                Modifier.fillMaxWidth().height(47.dp),
+                horizontalArrangement = Arrangement.spacedBy(20.dp),
+            ) {
+                for (side in listOf(false, true)) {
+                    val selectedTab = side == (pin != null)
+                    Column(
+                        hit(Modifier.fillMaxHeight()) {
+                            if (side) {
+                                if (pin == null) desk.chat.open(history.index)
+                            } else desk.chat.back()
+                        },
+                        verticalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Spacer(Modifier.height(1.dp))
+                        Text(
+                            t(if (side) "sideQuestion" else "stepsTab"),
+                            color = if (selectedTab) fg else quiet,
+                            fontWeight = if (selectedTab) FontWeight.Medium else FontWeight.Normal,
+                            modifier = Modifier.padding(horizontal = 5.dp),
+                        )
+                        val fill by animateColorAsState(if (selectedTab) fg else bg)
+                        Box(Modifier.height(2.dp).width(if (zh) 66.dp else 92.dp).background(fill))
+                    }
+                }
+            }
+            Divider(color = line)
+        }
+        Crossfade(pin, animationSpec = tween(220), modifier = Modifier.weight(1f).fillMaxWidth()) {
+            thread ->
+            if (thread != null) key(thread.key) { sideConversation(thread) } else mainGuide()
+        }
+    }
+}
+
+@Composable
+private fun Shell.mainGuide() {
+    val ctrl = desk.ctrl
+    val history = desk.history
+    val stepCount = ctrl.visibleIndices.size
+    Column(Modifier.fillMaxSize()) {
         val scroll = rememberScrollState()
         LaunchedEffect(
             history.index,
@@ -417,7 +464,9 @@ fun Shell.controls() {
             ctrl.review,
             desk.guide.frame?.phase,
         ) {
-            scroll.scrollTo(0)
+            if (ctrl.guideIndex != history.index || ctrl.running || ctrl.review != null)
+                scroll.scrollTo(0)
+            ctrl.guideIndex = history.index
         }
         Column(
             Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = 4.dp, vertical = 10.dp),

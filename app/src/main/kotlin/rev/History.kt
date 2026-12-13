@@ -1,16 +1,24 @@
 package rev
 
+import androidx.compose.animation.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.*
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.*
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import ghidra.framework.model.DomainFile
 import java.io.File
 import java.nio.file.Files
 import java.security.MessageDigest
 import javax.swing.JOptionPane
+import kotlinx.coroutines.delay
 import kotlinx.serialization.json.*
 
 class History(val desk: Desk) {
@@ -206,6 +214,7 @@ class History(val desk: Desk) {
                     "ancestry",
                     "sessions",
                     "session_checks",
+                    "questions",
                     "steps",
                     "usage_total",
                 )) db.exec("DELETE FROM $table WHERE branch=?", b.id)
@@ -284,93 +293,7 @@ fun Shell.timeline() {
             }
         }
     }
-    Column(
-        Modifier.fillMaxSize().padding(horizontal = 14.dp),
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Row(Modifier.fillMaxWidth().height(35.dp), verticalAlignment = Alignment.CenterVertically) {
-            Glyph("timeline", 15, quiet)
-            Text(t("timeline"), Modifier.padding(start = 7.dp), fontSize = 12.sp, color = quiet)
-            Spacer(Modifier.weight(1f))
-            tool("prev", enabled = position > 0 && available) { select(visible[position - 1]) }
-            tool(if (h.replay) "pause" else "play", enabled = available && visible.size > 1) {
-                when {
-                    h.replay -> h.replay = false
-                    h.live || position == visible.lastIndex ->
-                        desk.work {
-                            h.seek(visible.first())
-                            h.replay = true
-                        }
-                    else -> h.replay = true
-                }
-            }
-            tool("step", t("stepNext"), enabled = position < visible.lastIndex && available) {
-                select(visible[position + 1])
-            }
-            Text(
-                (if (h.speed % 1f == 0f) h.speed.toInt().toString() else h.speed.toString()) + "×",
-                hit(Modifier.widthIn(min = 34.dp)) {
-                        h.speed = if (h.speed >= 4) 0.5f else h.speed * 2
-                    }
-                    .padding(6.dp),
-                fontSize = 12.sp,
-            )
-            Spacer(Modifier.weight(1f))
-            Text("${position+1} / ${visible.size}", color = quiet, fontSize = 12.sp)
-            tool("branch", t("branch"), enabled = available) { fork() }
-        }
-        Row(Modifier.height(32.dp), verticalAlignment = Alignment.CenterVertically) {
-            Row(
-                hit { if (h.live) goto("sessions") else desk.work { desk.select(desk.current!!) } }
-                    .padding(5.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                if (h.live) Glyph("branch", 14, quiet)
-                Text(
-                    if (h.live) desk.current?.name.orEmpty() else t("back"),
-                    Modifier.widthIn(max = 100.dp),
-                    fontSize = 12.sp,
-                    color = if (h.live) quiet else accent,
-                    maxLines = 1,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                )
-            }
-            StepSlider(
-                position = position,
-                visible = visible,
-                enabled = available,
-                preview = { step ->
-                    h.replay = false
-                    h.preview = step
-                },
-                commit = ::select,
-                modifier = Modifier.weight(1f).height(28.dp),
-                colors =
-                    SliderDefaults.colors(
-                        thumbColor = fg,
-                        activeTrackColor = fg.copy(.7f),
-                        inactiveTrackColor = line,
-                        activeTickColor = bg,
-                        inactiveTickColor = quiet,
-                    ),
-            )
-            Row(
-                Modifier.padding(start = 5.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-            ) {
-                Box(
-                    Modifier.size(6.dp)
-                        .background(
-                            if (h.live) positive else warn,
-                            androidx.compose.foundation.shape.CircleShape,
-                        )
-                )
-                Text(t(if (h.live) "live" else "history"), color = quiet, fontSize = 12.sp)
-            }
-        }
-    }
+    timelineBar(visible, position, available, ::select)
     LaunchedEffect(h.replay, h.cursor, h.speed) {
         if (h.replay) {
             val lesson = steps.lesson(index)
@@ -383,6 +306,214 @@ fun Shell.timeline() {
             if (h.replay && position < visible.lastIndex && !desk.busy)
                 desk.work { h.seek(visible[position + 1]) }
             else h.replay = false
+        }
+    }
+}
+
+@Composable
+@OptIn(ExperimentalComposeUiApi::class)
+private fun Shell.timelineBar(
+    visible: List<Int>,
+    position: Int,
+    available: Boolean,
+    select: (Int) -> Unit,
+) {
+    val h = desk.history
+    val ctrl = desk.ctrl
+    val scroll = rememberScrollState()
+    val density = LocalDensity.current
+    var hover by remember(visible, desk.current) { mutableStateOf<Pair<Int, Float>?>(null) }
+    var bubble by remember(visible, desk.current) { mutableStateOf<Pair<Int, Float>?>(null) }
+    var overBubble by remember(visible, desk.current) { mutableStateOf(false) }
+    LaunchedEffect(hover, overBubble, scroll.value) {
+        val at = hover
+        if (at != null) {
+            delay(120)
+            bubble = at
+        } else if (!overBubble) {
+            delay(280)
+            bubble = null
+        }
+    }
+    BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        val width = maxWidth
+        val long = visible.size > 1 && (visible.size - 1) * 18f + 20 > width.value
+        val track =
+            if (long) minOf((20 + 24f * visible.lastIndex).dp, with(density) { 240000.toDp() })
+            else width
+        LaunchedEffect(position, track, width, h.preview) {
+            if (h.preview >= 0) return@LaunchedEffect
+            val px =
+                with(density) {
+                    (10.dp +
+                            (track - 20.dp) * position.toFloat() /
+                                visible.lastIndex.coerceAtLeast(1).toFloat())
+                        .toPx()
+                }
+            val size = with(density) { width.toPx() }
+            if (px - scroll.value !in 8f..size - 8f)
+                scroll.scrollTo((px - size / 2).toInt().coerceAtLeast(0))
+        }
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
+            Row(
+                Modifier.fillMaxWidth().height(40.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Glyph("timeline", 15, quiet)
+                if (width > 560.dp)
+                    Text(
+                        t("timeline"),
+                        Modifier.padding(start = 7.dp),
+                        fontSize = 13.sp,
+                        color = quiet,
+                    )
+                Spacer(Modifier.weight(1f))
+                tool("prev", enabled = position > 0 && available) { select(visible[position - 1]) }
+                tool(if (h.replay) "pause" else "play", enabled = available && visible.size > 1) {
+                    when {
+                        h.replay -> h.replay = false
+                        h.live || position == visible.lastIndex ->
+                            desk.work {
+                                h.seek(visible.first())
+                                h.replay = true
+                            }
+                        else -> h.replay = true
+                    }
+                }
+                tool("step", t("stepNext"), enabled = position < visible.lastIndex && available) {
+                    select(visible[position + 1])
+                }
+                Text(
+                    (if (h.speed % 1f == 0f) h.speed.toInt().toString() else h.speed.toString()) +
+                        "×",
+                    hit { h.speed = if (h.speed >= 4) 0.5f else h.speed * 2 }.padding(6.dp),
+                    fontSize = 12.sp,
+                )
+                Spacer(Modifier.weight(1f))
+                if (width > 416.dp) tool("branch", t("branch"), enabled = available) { fork() }
+                var menu by remember { mutableStateOf(false) }
+                Box {
+                    Row(
+                        hit { menu = true }.padding(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        if (width > 485.dp)
+                            Text(
+                                if (h.live) desk.current?.name.orEmpty() else t("history"),
+                                Modifier.widthIn(max = 76.dp),
+                                color = if (h.live) quiet else accent,
+                                maxLines = 1,
+                                fontSize = 12.sp,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        Glyph(if (width > 485.dp) "down" else "branch", 14, quiet)
+                    }
+                    DropdownMenu(menu, { menu = false }) {
+                        DropdownMenuItem({
+                            menu = false
+                            goto("sessions")
+                        }) {
+                            Text(t("sessions"))
+                        }
+                        DropdownMenuItem(
+                            {
+                                menu = false
+                                fork()
+                            },
+                            enabled = available,
+                        ) {
+                            Text(t("branch"))
+                        }
+                        if (!h.live)
+                            DropdownMenuItem(
+                                {
+                                    menu = false
+                                    desk.work { desk.select(desk.current!!) }
+                                },
+                                enabled = available,
+                            ) {
+                                Text(t("back"))
+                            }
+                    }
+                }
+                Box(Modifier.padding(horizontal = 6.dp).height(14.dp).width(1.dp).background(line))
+                Text(
+                    "${(position+1).toString().padStart(2,'0')} / ${visible.size.toString().padStart(2,'0')}",
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 12.sp,
+                )
+            }
+            Box(Modifier.fillMaxWidth().horizontalScroll(scroll)) {
+                StepSlider(
+                    position,
+                    visible,
+                    available,
+                    { h.preview = it },
+                    select,
+                    Modifier.width(track).height(36.dp),
+                    accent,
+                    bg,
+                    line,
+                    if (dark) Color(0xff686a70) else Color(0xffbfc2c7),
+                    { idx, x -> hover = idx?.let { it to x } },
+                    scroll.value,
+                    with(density) { width.roundToPx() },
+                )
+            }
+        }
+        val tip = bubble
+        if (tip != null && tip.first in visible) {
+            val s = ctrl.steps.getOrNull(tip.first) ?: return@BoxWithConstraints
+            val w = minOf(310.dp, width)
+            val left =
+                (with(density) { (tip.second - scroll.value).toDp() } - w / 2).coerceIn(
+                    0.dp,
+                    width - w,
+                )
+            Row(
+                Modifier.offset(x = left)
+                    .width(w)
+                    .height(48.dp)
+                    .onPointerEvent(PointerEventType.Enter) { overBubble = true }
+                    .onPointerEvent(PointerEventType.Exit) { overBubble = false }
+                    .background(fg, RoundedCornerShape(11.dp))
+                    .padding(horizontal = 11.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Text(
+                        "#${tip.first+1}   " + stepTitle(s),
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 13.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        color = bg,
+                        lineHeight = 19.sp,
+                    )
+                    Text(
+                        s.offsetAddress.ifBlank { t(s.displayOp) },
+                        color = bg.copy(.78f),
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        lineHeight = 16.sp,
+                    )
+                }
+                Row(
+                    Modifier.clickable {
+                            desk.chat.open(tip.first)
+                            bubble = null
+                            overBubble = false
+                        }
+                        .padding(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Glyph("bubble", 16, bg)
+                    Text(t("askHere"), Modifier.padding(start = 5.dp), color = bg, fontSize = 12.sp)
+                }
+            }
         }
     }
 }

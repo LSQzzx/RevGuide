@@ -64,6 +64,10 @@ class Launcher : GhidraLaunchable {
                     check(desk.bridge.functions("check_demo_header").isNotEmpty())
                     check(desk.bridge.p.dataTypeManager.getDataType("/RevGuide/DemoHeader") != null)
                     check(desk.ctrl.steps.size > 3)
+                    val ci=desk.ctrl.steps.indexOfLast{it.d.op=="decompile"}
+                    val key=ThreadKey(original.id,desk.ctrl.steps[ci].session,desk.ctrl.storedNumber(ci))
+                    check(desk.store.thread(key).single().answer.contains("DEMO"))
+                    println("SIDE CHAT RESTART OK")
                     desk.history.seek(0)
                     check(desk.bridge.p.dataTypeManager.getDataType("/RevGuide/DemoHeader") == null)
                     desk.select(original)
@@ -326,6 +330,7 @@ class Launcher : GhidraLaunchable {
                         shell.goto("browser")
                     }
                     println("SESSION & GRAPH OK")
+                    shell.checkReview(codeIndex)
                     shell.preview("Walkthrough", 360, 870) { shell.controls() }
                     shell.preview("Navigation", 240, 870) { shell.navigation() }
                     shell.preview("EvidenceMap", 975, 708) { shell.analysisGraph() }
@@ -551,11 +556,13 @@ class Launcher : GhidraLaunchable {
                     shell.toggle("bottom")
                     check(
                         !shell.right.rightComponent.isVisible &&
-                            !shell.left.leftComponent.isVisible &&
+                            shell.left.leftComponent.isVisible && !shell.sideOpen &&
                             !shell.bottom.bottomComponent.isVisible
                     )
                     shell.goto("home")
                 }
+                Thread.sleep(360)
+                Host.edt{check(shell.left.dividerLocation==78){"Compact width ${shell.left.dividerLocation}"}}
                 capture("Night")
                 Host.edt {
                     shell.toggle("left")
@@ -566,6 +573,8 @@ class Launcher : GhidraLaunchable {
                     host.frame.size = originalSize
                     shell.goto("browser")
                 }
+                Thread.sleep(360)
+                Host.edt{check(shell.left.dividerLocation>=185)}
                 println("LAYOUT OK")
                 val snap = File(home, "test.gzf")
                 host.pack(snap)
