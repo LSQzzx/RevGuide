@@ -37,3 +37,5 @@
 - v1.3.3 · Exercise early completion, unsupported citations, a missing input, single-step behavior, persistence and continued native analysis in one session.
 
 - v1.4.0 · Review workspace. Verify separate conversations, native replay, cross-session isolation, report wheel scrolling, hovered step questions, compact layout and local model compatibility. Keep the original sidebar width when expanding it again.
+
+- v1.4.1 · Measure actual code panel movement at all four wheel settings, including blank margins, small deltas, reverse motion, Shift handling, theme changes and preference persistence.

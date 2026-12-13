@@ -23,6 +23,6 @@ scripts/smoke opens a real window using an isolated temporary home. scripts/chec
 
 To opt into real-model integration, start an OpenAI-compatible server on 127.0.0.1:18851 with model alias revtest and no key, then run REV_MODEL=1 scripts/smoke. This sends only the bundled fixture context to that endpoint. The integration test has a timeout. Production sessions have no step cap. REV_SHOT can point to a PNG for a local screenshot of the test window.
 
-Packaging creates an ad-hoc signed app for local use. The output contains the engine, JVM and app dependencies. The image and its digest live in dist. Verify using shasum -a 256 -c dist/RevGuide-1.4.0-arm64.dmg.sha256.
+Packaging creates an ad-hoc signed app for local use. The output contains the engine, JVM and app dependencies. The image and its digest live in dist. Verify using shasum -a 256 -c dist/RevGuide-1.4.1-arm64.dmg.sha256.
 
 The desktop pipeline tests side questions with a loopback text-only HTTP fixture in the temporary workspace. It simulates a wheel event on the report, hovers an earlier timeline node and clicks its question action while the main cursor stays put. The restart pass verifies the stored response. To run just the side question with a real local model in the pipeline, start a compatible text server at 127.0.0.1:18851 with alias revtest and no key, then use REV_PIPELINE=1 REV_SIDE_MODEL=1 scripts/smoke. This sends the compiled teaching example, not a production workspace. REV_GUIDE_PREVIEW can point to an existing directory to render isolated component previews.
