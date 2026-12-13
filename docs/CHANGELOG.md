@@ -30,3 +30,5 @@
 - v1.2.1 · Apply the saved day or night appearance before CodeBrowser opens, and switch native Ghidra colors and evidence highlights from either desktop theme control.
 
 - v1.3.0 · Guided analysis, linked decompiler and listing highlights, session-specific navigation, historical explanations, evidence graph and function graph redesign.
+
+- v1.3.1 · Timeline interactions retain the precise thumb offset, preview the nearest step, and commit its original branch index once on release.

@@ -23,4 +23,4 @@ scripts/smoke opens a real window using an isolated temporary home. scripts/chec
 
 To opt into real-model integration, start an OpenAI-compatible server on 127.0.0.1:18851 with model alias revtest and no key, then run REV_MODEL=1 scripts/smoke. This sends only the bundled fixture context to that endpoint. The integration test has a timeout. Production sessions have no step cap. REV_SHOT can point to a PNG for a local screenshot of the test window.
 
-Packaging creates an ad-hoc signed app for local use. The output contains the engine, JVM and app dependencies. The image and its digest live in dist. Verify using shasum -a 256 -c dist/RevGuide-1.3.0-arm64.dmg.sha256.
+Packaging creates an ad-hoc signed app for local use. The output contains the engine, JVM and app dependencies. The image and its digest live in dist. Verify using shasum -a 256 -c dist/RevGuide-1.3.1-arm64.dmg.sha256.

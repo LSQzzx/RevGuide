@@ -40,3 +40,9 @@ Tested the Flat Light and Flat Dark native themes on the Swing EDT. Rendered the
 16 runtime tests passed, including evidence quote verification, causal order, failed reads, session-isolated memory and recall. The desktop fixture located an actual decompiler condition and its native branch instruction, switched workspace pages, rendered evidence and navigation previews, restored the step from an immutable snapshot and reopened the test project after a JVM restart. Local llama-server inference on the self-compiled demo produced a question, rationale, observation target and result assessment identifying the DEMO constant. No inference requests were sent to the user's model gateway. The previews use the fixture and isolated test sessions. Interactive drag gestures and long production sessions are not covered exhaustively.
 
 The read-only macOS image passed the full guided desktop checks. On the existing completed 19-step project, a report citation opened step 7 in an immutable Program with the resolved function, native address and linked explanation. Previous and next navigation restored step 19 and the 23-node evidence graph switched between list and canvas.
+
+## v1.3.1
+
+Reproduced the off-by-one seek with the previous slider logic in an isolated Compose scene, with no sample or Ghidra database loaded. A click at the pixel immediately below the 18th tick in a 743-pixel, 19-step track committed step 17. Regression tests drive the actual composable with mouse press, move and release events, then advance the snap animation. They cover seven widths, forward and reverse selection, 1× and 2× density, single-commit drag, sparse visible IDs, and 1-, 2- and 81-step tracks.
+
+The read-only image and restart tests passed. In the original completed session, clicking the timeline from 7 to 18, then 19, then 18 again showed 18/19 on the timeline and #18 in both the guide and the assistant. Session, branch and step records were unchanged.
