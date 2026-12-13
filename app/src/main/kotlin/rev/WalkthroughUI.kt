@@ -4,7 +4,6 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
@@ -128,35 +127,35 @@ fun Shell.lessonPanel() {
     if (ctrl.running) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp), color = accent)
     if (pending) {
         Text(t(f.phase) + "  ·  " + t(d.op), color = accent, fontSize = 13.sp)
-        Text(d.objective, fontWeight = FontWeight.Medium, fontSize = 16.sp, lineHeight = 24.sp)
+        reportHeading(d.objective)
         toolCard(s, f.symbol, true)
-        Text(hint(d), color = quiet)
+        reportBody(hint(d))
     } else {
         stepAnchor(
             s,
             i,
             f.target,
             f.symbol,
-            if (f.target.isBlank()) null
-            else {
-                {
-                    goto("browser")
-                    desk.guide.show(f)
-                }
-            },
+            onClick =
+                if (f.target.isBlank()) null
+                else {
+                    {
+                        goto("browser")
+                        desk.guide.show(f)
+                    }
+                },
         )
     }
     if (d.op == "finish") {
         if (!pending) {
-            Text(t(s.displayOp), fontWeight = FontWeight.Medium, fontSize = 16.sp)
-            SelectionContainer { Text(l.conclusion, lineHeight = 24.sp) }
+            reportBody(l.conclusion)
             TextButton({ goto("report") }) { Text(t("openReport"), color = accent) }
         }
     } else {
         val why = l.why.ifBlank { l.prior }
         if (why.isNotBlank()) {
-            Text(t("whyThis"), fontSize = 16.sp, fontWeight = FontWeight.Medium)
-            SelectionContainer { Text(why, lineHeight = 24.sp) }
+            reportHeading(t("whyThis"))
+            reportBody(why)
         }
         if (!pending) {
             val tool = remember(s, zh, f.symbol, sample) { toolDetails(s, sample, f.symbol, zh) }
@@ -177,29 +176,13 @@ fun Shell.lessonPanel() {
             }
             val output = if (expanded) s.result else l.excerpt
             if (output.isNotBlank()) {
-                Row(
-                    Modifier.fillMaxWidth()
-                        .background(panel, RoundedCornerShape(10.dp))
-                        .padding(12.dp, 9.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(Modifier.weight(1f)) {
-                        SelectionContainer {
-                            Text(
-                                output,
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 13.sp,
-                                lineHeight = 20.sp,
-                            )
-                        }
-                    }
-                    copyButton(output)
-                }
+                val title = if (expanded) t("toolRaw") else f.symbol.ifBlank { t(d.op) }
+                reportSnippet(title, output)
             }
-            if (expanded && l.prior.isNotBlank() && l.prior != why) Text(l.prior, color = quiet)
+            if (expanded && l.prior.isNotBlank() && l.prior != why) reportBody(l.prior)
             if (l.conclusion.isNotBlank()) {
-                Text(t("meaning"), fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                SelectionContainer { Text(l.conclusion, lineHeight = 24.sp) }
+                reportHeading(t("meaning"))
+                reportBody(l.conclusion)
             } else if (d.op !in listOf("manual", "import"))
                 Text(
                     t(if (ctrl.running) "awaitingReview" else "reviewLater"),
@@ -209,33 +192,17 @@ fun Shell.lessonPanel() {
         }
     }
     if (!pending) {
-        askButton(i)
         if (
             l.next.isNotBlank() &&
                 (s.openCheck == null || ctrl.review == null || !desk.history.live)
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Glyph("expand", 15, quiet)
-                Text(t("nextAim") + " · " + l.next, color = quiet, lineHeight = 22.sp)
-            }
+            reportHeading(t("nextAim"))
+            reportBody(l.next)
         }
-        val links = s.refs.filter { it - 1 in ctrl.visibleIndices }
+        val links = s.refs.map { it - 1 }.filter { it in ctrl.visibleIndices }
         if (links.isNotEmpty()) {
-            Text(t("sourceSteps"), fontSize = 12.sp, color = quiet)
-            Row(
-                Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                for (n in links) {
-                    val prior = ctrl.steps.getOrNull(n - 1) ?: continue
-                    Text(
-                        "#$n  " + t(prior.displayOp),
-                        hit { jump(n - 1) }.background(accent.copy(.08f)).padding(9.dp, 5.dp),
-                        fontSize = 12.sp,
-                        color = accent,
-                    )
-                }
-            }
-        }
+            Text(t("sourceSteps"), fontSize = 13.sp, color = quiet)
+            referencesFor(links, i)
+        } else askButton(i)
     }
 }

@@ -4,13 +4,11 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.*
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.focus.*
 import androidx.compose.ui.input.pointer.*
-import androidx.compose.ui.text.*
 import androidx.compose.ui.text.font.*
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
@@ -18,156 +16,6 @@ import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection
 import java.io.File
 import javax.swing.*
-
-internal sealed interface ReportPart {
-    data class Paragraph(val value: String, val heading: Boolean = false) : ReportPart
-
-    data class Snippet(val language: String, val code: String) : ReportPart
-
-    data class Grid(val rows: List<List<String>>) : ReportPart
-}
-
-internal fun reportParts(body: String): List<ReportPart> = buildList {
-    val lines = body.lines()
-    var i = 0
-    fun cells(row: String) = row.trim().trim('|').split('|').map { it.trim() }
-    fun separator(row: String) =
-        row.contains('|') && cells(row).all { Regex(":?-{3,}:?").matches(it) }
-    while (i < lines.size) {
-        val original = lines[i++]
-        val line = original.trim()
-        when {
-            line.isBlank() || line == "---" -> continue
-            line.startsWith("```") -> {
-                val start = i
-                while (i < lines.size && !lines[i].trim().startsWith("```")) i++
-                val code = lines.subList(start, i).joinToString("\n")
-                if (code.isNotBlank()) add(ReportPart.Snippet(line.drop(3).trim(), code))
-                i++
-            }
-            '|' in line && i < lines.size && separator(lines[i]) -> {
-                i++
-                val rows = mutableListOf(cells(line))
-                while (i < lines.size && '|' in lines[i] && lines[i].isNotBlank()) rows.add(
-                    cells(lines[i++])
-                )
-                add(ReportPart.Grid(rows))
-            }
-            else -> {
-                val md = Regex("^#{1,6}\\s+(.+)$").matchEntire(line)
-                val heading =
-                    md != null ||
-                        (line.length <= 54 &&
-                            (line.matches(Regex("^[一二三四五六七八九十]+、.*")) ||
-                                (line.startsWith("**") && line.endsWith("**")) ||
-                                line.matches(Regex("【.+】"))))
-                val clean = (md?.groupValues?.get(1) ?: line).replace(Regex("^[-*] "), "• ")
-                add(ReportPart.Paragraph(clean, heading))
-            }
-        }
-    }
-}
-
-@Composable
-private fun Shell.prose(text: String, heading: Boolean) {
-    val formatted =
-        remember(text, heading, accent) {
-            buildAnnotatedString {
-                var start = 0
-                for (m in Regex("\\*\\*([^*]+)\\*\\*|`([^`]+)`").findAll(text)) {
-                    append(text.substring(start, m.range.first))
-                    val bold = m.groupValues[1].isNotBlank()
-                    withStyle(
-                        if (bold) SpanStyle(fontWeight = FontWeight.SemiBold)
-                        else
-                            SpanStyle(
-                                fontFamily = FontFamily.Monospace,
-                                color = accent,
-                                fontSize = 14.sp,
-                            )
-                    ) {
-                        append(m.groupValues[if (bold) 1 else 2])
-                    }
-                    start = m.range.last + 1
-                }
-                append(text.substring(start))
-            }
-        }
-    SelectionContainer {
-        Text(
-            formatted,
-            fontSize = if (heading) 19.sp else 15.sp,
-            lineHeight = if (heading) 30.sp else 27.sp,
-            fontWeight = if (heading) FontWeight.SemiBold else FontWeight.Normal,
-            modifier = Modifier.padding(top = if (heading) 12.dp else 0.dp),
-        )
-    }
-}
-
-@Composable
-fun Shell.reportSnippet(title: String, body: String) {
-    Column(
-        Modifier.fillMaxWidth().background(panel, RoundedCornerShape(13.dp)).padding(16.dp, 11.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Glyph("code", 16, quiet)
-            Text(
-                title,
-                color = quiet,
-                fontSize = 13.sp,
-                modifier = Modifier.weight(1f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            copyButton(body)
-        }
-        SelectionContainer {
-            Text(
-                body,
-                fontSize = 13.sp,
-                fontFamily = FontFamily.Monospace,
-                lineHeight = 22.sp,
-                modifier = Modifier.padding(bottom = 7.dp),
-            )
-        }
-    }
-}
-
-@Composable
-internal fun Shell.reportPart(part: ReportPart) {
-    when (part) {
-        is ReportPart.Paragraph -> prose(part.value, part.heading)
-        is ReportPart.Snippet -> reportSnippet(part.language.ifBlank { t("toolRaw") }, part.code)
-        is ReportPart.Grid -> {
-            val cols = part.rows.maxOf { it.size }.coerceAtLeast(1)
-            BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val width = maxOf(maxWidth, cols * 105.dp)
-                Column(Modifier.horizontalScroll(rememberScrollState())) {
-                    part.rows.forEachIndexed { idx, values ->
-                        Row(Modifier.width(width).padding(vertical = 11.dp)) {
-                            for (n in 0 until cols) Box(Modifier.weight(1f).padding(end = 10.dp)) {
-                                SelectionContainer {
-                                    Text(
-                                        values.getOrNull(n).orEmpty().removeSurrounding("`"),
-                                        color = if (idx == 0) quiet else fg,
-                                        fontSize = 14.sp,
-                                        fontWeight =
-                                            if (idx == 0) FontWeight.Medium else FontWeight.Normal,
-                                    )
-                                }
-                            }
-                        }
-                        Divider(color = line)
-                    }
-                }
-            }
-        }
-    }
-}
 
 private fun Shell.reportIds(): List<Int> {
     val ctrl = desk.ctrl
@@ -226,7 +74,7 @@ fun Shell.reportActions() {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Shell.referencesFor(ids: List<Int>, source: Int) {
+internal fun Shell.referencesFor(ids: List<Int>, source: Int) {
     val steps = desk.ctrl.steps
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -273,7 +121,7 @@ private fun Shell.stepDetails(i: Int, s: Step, steps: List<Step>, visible: Set<I
             tool("bubble", t("askHere")) { desk.chat.open(i) }
         }
         val summary = lesson.conclusion.ifBlank { lesson.why }
-        if (summary.isNotBlank()) prose(summary, false)
+        if (summary.isNotBlank()) reportBody(summary)
         if (
             lesson.excerpt.isNotBlank() &&
                 s.d.op in listOf("decompile", "data", "listing", "navigate")
@@ -325,7 +173,7 @@ fun Shell.report(testScroll: LazyListState? = null) {
             } == true
         }
     val report = end?.let { steps[it] }
-    val parts = remember(report) { reportParts(report?.d?.assessment.orEmpty()) }
+    val parts = rememberReportParts(report?.d?.assessment.orEmpty())
     val trace = ids.filter { it != end }
 
     val focus = remember { FocusRequester() }
@@ -409,7 +257,7 @@ fun Shell.report(testScroll: LazyListState? = null) {
                 contentPadding =
                     PaddingValues(start = 24.dp, end = 24.dp, top = 32.dp, bottom = 56.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(18.dp),
+                verticalArrangement = Arrangement.spacedBy(readingGap),
             ) {
                 if (objective.isNotBlank())
                     item("prompt") { ReadingWidth { questionBubble(objective) } }
@@ -473,12 +321,7 @@ fun Shell.report(testScroll: LazyListState? = null) {
                     }
                 item("evidence") {
                     ReadingWidth {
-                        Text(
-                            t("reportEvidence"),
-                            fontSize = 19.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(top = 12.dp),
-                        )
+                        reportHeading(t("reportEvidence"))
                     }
                 }
                 items(trace, key = { it }) { i ->

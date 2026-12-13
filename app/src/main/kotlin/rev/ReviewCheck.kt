@@ -27,7 +27,7 @@ internal fun Shell.checkReview(index: Int) {
         val input = obj(r.requestBody.bufferedReader().readText())
         check("tools" !in input && "0x4f4d4544" in input.toString())
         val out =
-            """{"choices":[{"message":{"role":"assistant","content":"小端序将最低有效字节存放在最低地址。按地址顺序读取，得到 44 45 4D 4F，对应 DEMO。"},"finish_reason":"stop"}],"usage":{"prompt_tokens":12,"completion_tokens":8}}"""
+            """{"choices":[{"message":{"role":"assistant","content":"## 字节顺序\n小端序将**最低有效字节**存放在最低地址。\n按地址读取 `0x4f4d4544`，得到以下字节。\n```text\n44 45 4D 4F\n```\n对应 **DEMO**。"},"finish_reason":"stop"}],"usage":{"prompt_tokens":12,"completion_tokens":8}}"""
                 .toByteArray()
         r.sendResponseHeaders(200, out.size.toLong())
         r.responseBody.use { it.write(out) }
@@ -50,6 +50,7 @@ internal fun Shell.checkReview(index: Int) {
         checkReviewInput(index)
         val question = checkNotNull(desk.chat.pinned)
         runBlocking { withTimeout(6000) { while (!question.loaded) delay(20) } }
+        preview("SideStart", 366, 890) { controls() }
         question.draft = "为什么要按小端序读取？请将 0x4f4d4544 按小端序还原为四个 ASCII 字符，简短说明。"
         Host.edt { desk.chat.send() }
         runBlocking { withTimeout(if (useLocal) 210000L else 12000L) { question.job?.join() } }
@@ -66,7 +67,9 @@ internal fun Shell.checkReview(index: Int) {
         if (useLocal) println("LOCAL SIDE MODEL OK")
         Thread.sleep(320)
         preview("SideQuestion", 366, 890) { controls() }
+        preview("SideNarrow", 265, 780) { controls() }
         Host.edt { desk.chat.back() }
+        preview("GuideNarrow", 265, 780) { controls() }
         preview("Reading", 900, 734) { report() }
         preview("Track", 900, 98) { timeline() }
         println("SIDE CHAT OK")
@@ -118,6 +121,38 @@ private fun Shell.checkReviewInput(index: Int) {
         println("REPORT SCROLL OK")
     } finally {
         Host.edt { list.close() }
+    }
+    val readerState = LazyListState()
+    val reader =
+        Host.edt {
+            ImageComposeScene(235, 295, Density(1f), LayoutDirection.Ltr, Dispatchers.Unconfined) {
+                androidx.compose.material.Surface(color = bg, contentColor = fg) {
+                    sidebarReader(Modifier, readerState) { lessonPanel() }
+                }
+            }
+        }
+    try {
+        repeat(4) { draw(reader) }
+        check(readerState.canScrollForward)
+        fun wheel(delta: Float) {
+            Host.edt {
+                reader.sendPointerEvent(
+                    PointerEventType.Scroll,
+                    Offset(110f, 142f),
+                    scrollDelta = Offset(0f, delta),
+                    type = PointerType.Mouse,
+                )
+            }
+            repeat(15) { draw(reader) }
+        }
+        wheel(4f)
+        val moved = readerState.firstVisibleItemScrollOffset
+        check(moved > 0) { "Narrow walkthrough did not scroll" }
+        wheel(-4f)
+        check(readerState.firstVisibleItemScrollOffset < moved) { "Walkthrough did not scroll back" }
+        println("SIDEBAR READER OK")
+    } finally {
+        Host.edt { reader.close() }
     }
     val track =
         Host.edt {

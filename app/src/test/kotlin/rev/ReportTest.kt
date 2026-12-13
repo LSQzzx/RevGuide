@@ -1,8 +1,23 @@
 package rev
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import org.junit.jupiter.api.Test
 
 class ReportTest {
+    @Test
+    fun readingSurfacesShareInlineEmphasisAndCode() {
+        val text = readingText("检查 **标志** 和 `header[0]`。", Color.Cyan)
+        check(text.text == "检查 标志 和 header[0]。")
+        val (emphasis, code) = text.spanStyles
+        check(text.text.substring(emphasis.start, emphasis.end) == "标志")
+        check(emphasis.item.fontWeight == FontWeight.SemiBold)
+        check(text.text.substring(code.start, code.end) == "header[0]")
+        check(code.item.fontFamily == FontFamily.Monospace && code.item.color == Color.Cyan)
+        check(readingText("a * b, **unfinished", Color.Gray).text == "a * b, **unfinished")
+    }
+
     @Test
     fun separatesMarkdownAndPreservesCode() {
         val parts =
