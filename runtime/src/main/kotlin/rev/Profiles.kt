@@ -158,7 +158,7 @@ data class Profile(
         }
     }
 
-    fun validate() {
+    fun validate(requireTools: Boolean = true) {
         validateEndpoint()
         require(smart || (get("context").isNotBlank() && get("output").isNotBlank())) {
             "Manual mode requires context and output"
@@ -182,7 +182,7 @@ data class Profile(
         ) {
             "Invalid price"
         }
-        require(caps?.tools != false) { "Model does not support tool calls" }
+        require(!requireTools || caps?.tools != false) { "Model does not support tool calls" }
     }
 
     fun store(p: Properties) {

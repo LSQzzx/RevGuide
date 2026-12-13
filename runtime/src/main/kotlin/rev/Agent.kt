@@ -213,6 +213,58 @@ On finish set completion=complete, give the answer to EACH part with citations i
 
     override fun budget(profile: Profile) = Tokens.available(profile, overhead)
 
+    private suspend fun exchange(payload: JsonObject, privateErrors: Boolean = false): JsonObject {
+        val response =
+            client.post(profile.endpoint + "/chat/completions") {
+                if (key.isNotEmpty()) bearerAuth(key)
+                contentType(ContentType.Application.Json)
+                setBody(payload.toString())
+            }
+        val text = response.bodyAsText()
+        if (!response.status.isSuccess()) {
+            if (response.status.value == 429 || response.status.value >= 500)
+                throw java.io.IOException("HTTP ${response.status}")
+            if (privateErrors) error("HTTP ${response.status.value}")
+            error(
+                "HTTP ${response.status}: " +
+                    text.take(240).let { if (key.isEmpty()) it else it.replace(key, "***") }
+            )
+        }
+        return parseEnvelope(text)
+    }
+
+    suspend fun answer(turn: StepQuestion): String {
+        profile.validate(requireTools = false)
+        val body = turn.body(profile, zh)
+        var retries = profile["retry"].toInt()
+        while (true) {
+            currentCoroutineContext().ensureActive()
+            val data =
+                try {
+                    exchange(body, true)
+                } catch (e: java.io.IOException) {
+                    if (retries-- <= 0) throw e
+                    delay(retryDelay(profile["retry"].toInt() - retries - 1))
+                    continue
+                }
+            onUsage(Usage.from(profile, data["usage"] as? JsonObject))
+            val choice = (data["choices"] as? JsonArray)?.singleOrNull() as? JsonObject
+            val message = choice?.get("message") as? JsonObject
+            val content = message?.get("content").plain()?.trim()
+            check(
+                !content.isNullOrBlank() &&
+                    message?.get("tool_calls").let {
+                        it == null || it == JsonNull || it is JsonArray && it.isEmpty()
+                    } &&
+                    choice?.get("finish_reason").plain() in listOf(null, "stop", "end_turn")
+            ) {
+                if (uiZh) "模型未返回完整文本，请重试或检查响应长度。"
+                else "No complete text response. Retry or check the output limit."
+            }
+            return content
+        }
+    }
+
     override suspend fun decide(context: String): Decision {
         profile.validate()
         require(Tokens.count(context) <= budget(profile)) {
@@ -227,22 +279,7 @@ On finish set completion=complete, give the answer to EACH part with citations i
         while (true) {
             currentCoroutineContext().ensureActive()
             try {
-                val response =
-                    client.post(profile.endpoint + "/chat/completions") {
-                        if (key.isNotEmpty()) bearerAuth(key)
-                        contentType(ContentType.Application.Json)
-                        setBody(request(context, correction).toString())
-                    }
-                val text = response.bodyAsText()
-                if (!response.status.isSuccess()) {
-                    if (response.status.value == 429 || response.status.value >= 500)
-                        throw java.io.IOException("HTTP ${response.status}")
-                    error(
-                        "HTTP ${response.status}: " +
-                            text.take(240).let { if (key.isEmpty()) it else it.replace(key, "***") }
-                    )
-                }
-                val json = parseEnvelope(text)
+                val json = exchange(request(context, correction))
                 val usage = json["usage"] as? JsonObject
                 val usageNow = Usage.from(profile, usage)
                 onUsage(usageNow)

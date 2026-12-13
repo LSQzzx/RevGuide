@@ -17,6 +17,8 @@ class Control(val desk: Desk) {
     fun storedNumber(index: Int) = log.storedNumber(index)
 
     var goal by mutableStateOf("")
+    var guideScroll=0
+    var guideIndex=-1
     var input by mutableStateOf("")
     val visibleIndices by derivedStateOf {
         sessionIndices(steps, session, sessions.map { it.id }.toSet())
@@ -105,6 +107,9 @@ class Control(val desk: Desk) {
     }
 
     fun resume(s: Session) {
+        desk.chat.reset()
+        guideIndex=-1
+        guideScroll=0
         usage = if (s.id.isBlank()) Usage() else store.usage(branch, s.id)
         promptSize = 0
         promptLimit = 0
@@ -153,6 +158,9 @@ class Control(val desk: Desk) {
     }
 
     fun reset() {
+        desk.chat.reset()
+        guideIndex=-1
+        guideScroll=0
         usage = Usage()
         promptSize = 0
         promptLimit = 0

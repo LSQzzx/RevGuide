@@ -18,6 +18,7 @@ class Desk(val ui: Shell) {
     var info by mutableStateOf("")
     var results by mutableStateOf(listOf<String>())
     val ctrl = Control(this)
+    val chat = SideChat(this)
     val guide = Guidance(this)
     val history = History(this)
     var closing = false
@@ -103,6 +104,7 @@ class Desk(val ui: Shell) {
     fun shutdown() {
         if (closing) return
         ctrl.interrupt(true)
+        chat.reset()
         closing = true
         timer.stop()
         scope.launch {
