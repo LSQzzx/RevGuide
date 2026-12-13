@@ -29,3 +29,5 @@
 - v1.2.1 · Verified day → night → day rendering and a second JVM restoring the dark preference. Program identity, address, panel geometry and Dock artwork are checked by the desktop smoke test.
 
 - v1.3.0 · Local model walkthrough and desktop fixture checks. Validate that the cited line maps to a branch instruction and the same step reopens in a historical Program. Check session selection, evidence links, graph layout and both themes.
+
+- v1.3.1 · Reproduced the 19-step timeline regression without a sample, and verified step 18 and the other ticks across track widths and display densities.

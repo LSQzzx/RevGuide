@@ -4,7 +4,7 @@
 
 ## 安装与第一次使用
 
-1. 打开 RevGuide-1.3.0-arm64.dmg，把 RevGuide 拖入 Applications。也可以直接启动 dist/RevGuide.app。应用包含 Java 21 和 Ghidra。此构建使用本机临时签名，未做 Apple Developer ID 签名或公证。
+1. 打开 RevGuide-1.3.1-arm64.dmg，把 RevGuide 拖入 Applications。也可以直接启动 dist/RevGuide.app。应用包含 Java 21 和 Ghidra。此构建使用本机临时签名，未做 Apple Developer ID 签名或公证。
 2. 在「新建分析」中点击「选择样本」或拖入文件，填写可选的分析目标，再按 ⌘Enter 导入。也可点击侧栏「导入样本」直接导入有权分析的 ARM64 Mach-O、ELF、Android .so 或 x86-64 PE。自动分析完成后进入 Ghidra 页面。导入和回放无需模型。
 3. 在左下角「设置」中选择界面和 AI 语言。填入 OpenAI 兼容的 Base URL（例如 http://127.0.0.1:11434/v1）、已加载的模型 ID 和可选密钥。服务需要支持 Chat Completions 和函数调用。点击「测试连接」，通过后点「保存」。测试连接会发出一次短模型请求。模型与服务端需另行提供。
 4. 在原生视图选中函数，输入「请读取当前函数，概括它检查的数据字段，并标注依据」，点输入框右下角的单步按钮或上箭头运行。首页草稿会转入助手输入框，需要再次执行才会发给模型。模型按步骤行动，没有最大步数。运行前请了解模型请求和写回范围。
