@@ -65,6 +65,8 @@ class Shell(val host: Host, val home: File, val prefs: Properties) {
     var location by mutableStateOf("")
     val desk = Desk(this)
     val cards = JPanel(CardLayout())
+    internal val reportScroll = ReportScroll()
+    private val reportCard = JPanel(BorderLayout())
     val frame = host.frame
     internal var wheelStep by mutableStateOf(WheelStep.saved(prefs.getProperty("wheel.step")))
     internal val codeScroll = CodeScroll(host) { wheelStep }
@@ -165,8 +167,25 @@ class Shell(val host: Host, val home: File, val prefs: Properties) {
     fun goto(id: String) {
         if (id == "settings" || id == "home") desk.history.replay = false
         if (id == "settings" && page != "settings") previous = page
+        // Hidden Swing cards do not necessarily advance the Compose frame clock.
+        // Remove the previous reader explicitly instead of waiting for it to recompose.
+        if (reportCard.componentCount > 0) {
+            reportCard.removeAll()
+            reportScroll.list = null
+        }
         page = id
-        (cards.layout as CardLayout).show(cards, if (id == "browser") "browser" else "page")
+        if (id == "report") {
+            val reader = compose { report() }
+            reportCard.add(JLayer<JComponent>(reader, reportScroll), BorderLayout.CENTER)
+            reportCard.revalidate()
+        }
+        val card =
+            when (id) {
+                "browser",
+                "report" -> id
+                else -> "page"
+            }
+        (cards.layout as CardLayout).show(cards, card)
         arrange()
         if (id == "browser") host.tool.getComponentProvider("Listing")?.requestFocus()
         if (id == "home")
@@ -333,9 +352,10 @@ class Shell(val host: Host, val home: File, val prefs: Properties) {
                 add(native)
             }
         cards.add(guidedBrowser, "browser")
-        val view = compose { content() }
+        val view = compose { if (page != "report" && page != "browser") content() }
         installDrop(view)
         cards.add(view, "page")
+        cards.add(reportCard, "report")
         val stage =
             JPanel(BorderLayout()).apply {
                 add(
@@ -616,10 +636,6 @@ class Shell(val host: Host, val home: File, val prefs: Properties) {
         }
         if (page == "graph") {
             analysisGraph()
-            return
-        }
-        if (page == "report") {
-            report()
             return
         }
         Column(
