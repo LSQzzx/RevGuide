@@ -210,7 +210,7 @@ private fun Shell.projectFolder(root: Branch) {
     val branch = if (active) desk.current ?: root else root
     val key = "project.${root.sample}.open"
     var open by
-        remember(root.sample) {
+        remember(root.sample, active) {
             mutableStateOf(prefs.getProperty(key, active.toString()).toBoolean())
         }
     val sessions = if (active) desk.ctrl.sessions else desk.projectThreads[branch.id].orEmpty()
