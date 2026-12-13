@@ -17,7 +17,7 @@ class SideChat(private val desk: Desk) {
     private val ctrl
         get() = desk.ctrl
 
-    private val threads = mutableMapOf<ThreadKey, QuestionThread>()
+    private val threads = java.util.concurrent.ConcurrentHashMap<ThreadKey, QuestionThread>()
     var pinned by mutableStateOf<QuestionThread?>(null)
         private set
 
@@ -62,6 +62,7 @@ class SideChat(private val desk: Desk) {
         }
         val key = thread.key
         val lang = ui.aiZh
+        val architecture = desk.info.lineSequence().drop(2).firstOrNull().orEmpty()
         thread.sending = question
         thread.draft = ""
         thread.error = ""
@@ -90,6 +91,7 @@ class SideChat(private val desk: Desk) {
                                     thread.index + 1,
                                     question,
                                     thread.history,
+                                    architecture,
                                 )
                             )
                         }

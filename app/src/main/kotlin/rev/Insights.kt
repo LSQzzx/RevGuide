@@ -8,9 +8,7 @@ import androidx.compose.material.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
-import java.io.File
 import javax.swing.*
 import kotlinx.coroutines.*
 import kotlinx.serialization.json.*
@@ -84,87 +82,5 @@ fun Shell.markdown(
                     "\n"
             )
         appendLine(s.result.lineSequence().joinToString("\n") { "    $it" })
-    }
-}
-
-@Composable
-fun Shell.report() {
-    val steps = desk.ctrl.steps.take(desk.history.index + 1)
-    val ids = desk.ctrl.visibleIndices.filter { it in steps.indices }
-    LazyColumn(
-        Modifier.fillMaxSize().padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        item {
-            Button(
-                {
-                    val chooser =
-                        JFileChooser().apply {
-                            selectedFile = File("${sample.substringAfterLast('/')}.md")
-                        }
-                    if (chooser.showSaveDialog(frame) == JFileChooser.APPROVE_OPTION) {
-                        val file = chooser.selectedFile
-                        if (
-                            !file.exists() ||
-                                JOptionPane.showConfirmDialog(
-                                    frame,
-                                    file.name + "?",
-                                    t("replace"),
-                                    JOptionPane.YES_NO_OPTION,
-                                ) == 0
-                        )
-                            desk.work {
-                                file.writeText(markdown(steps, ids.toSet()))
-                                status = "✓ " + file.name
-                            }
-                    }
-                },
-                enabled = steps.isNotEmpty(),
-            ) {
-                Text(t("export"))
-            }
-        }
-        item { card(sample, desk.info) }
-        items(ids) { i ->
-            val s = steps[i]
-            val lesson = steps.lesson(i)!!
-            Column {
-                TextButton({ jump(i) }) { Text("#${i+1}  ${t(s.displayOp)}  ${s.offsetAddress} ↗") }
-                if (s.d.objective.isNotBlank()) Text(s.d.objective)
-                toolCard(s, "", false)
-                if (lesson.why.isNotBlank()) Text(t("why") + " · " + lesson.why, color = quiet)
-                if (s.openCheck != null && lesson.next.isNotBlank())
-                    Text(t("nextAim") + " · " + lesson.next, color = warn)
-                if (lesson.conclusion.isNotBlank()) Text(t("finding") + " · " + lesson.conclusion)
-                if (s.d.op in writes && i > 0 && !s.result.startsWith("Error:")) {
-                    TextButton({
-                        val name = JOptionPane.showInputDialog(frame, t("undo"), "restore-$i")
-                        if (!name.isNullOrBlank())
-                            desk.work {
-                                desk.history.seek(i - 1, allowBranchCheckpoint = true)
-                                desk.history.fork(name)
-                            }
-                    }) {
-                        Text(t("undo"))
-                    }
-                }
-                Row(Modifier.horizontalScroll(rememberScrollState())) {
-                    s.refs
-                        .filter { it - 1 in ids }
-                        .forEach { n -> TextButton({ jump(n - 1) }) { Text("#$n") } }
-                }
-                var open by remember(s) { mutableStateOf(false) }
-                Text(
-                    s.result,
-                    Modifier.fillMaxWidth()
-                        .background(panel)
-                        .clickable { open = !open }
-                        .padding(10.dp),
-                    fontSize = 13.sp,
-                    maxLines = if (open) Int.MAX_VALUE else 4,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
     }
 }

@@ -166,7 +166,6 @@ emptyResult|No result was returned. This does not confirm the hypothesis.|这次
 awaitingReview|Waiting for the next evidence assessment…|正在结合这条证据分析…
 reviewLater|The next model turn can interpret this result.|继续分析后再解读这条证据。
 recenter|Show in Ghidra|定位到 Ghidra
-previousSteps|Recent steps|最近步骤
 sourceSteps|Open supporting steps|查看依据
 evidenceLabel|Evidence|证据
 planLabel|Question|待验证
@@ -253,3 +252,44 @@ resumeHelp|Continue with this session’s evidence, or add more detail below.|�
 resumeCheck|Continue analysis|继续分析
 followUp|Ask a follow-up in this session…|在当前会话中追问或补充信息…
 goalGap|The model proposed finishing with an open question|模型申请结束时，仍有问题待核实
+threadFailed|Could not read this step’s questions.|无法读取这一步的旁路问答。
+questionFailed|Question failed. Your draft is preserved.|提问失败，已保留草稿。
+sideQuestion|Side question|旁路提问
+askThis|Ask about this step|就这一步提问
+askHere|Ask here|就此提问
+sideScope|Only this step and its Q&A go to the model. The main analysis stays independent.|只发送这一步的证据和本步问答，不改变主分析进度。
+sideTitle|What would you like to understand?|想问这一步的哪一点？
+sideIntro|Replies stay with this step and are excluded from the main report.|问题和回答保留在这一步，随时可以回看。不会写入主报告。
+sideWhy|Why is this step useful?|为什么要做这一步？
+sideProof|What does the evidence rule out?|这条证据能排除哪些情况？
+sideExplain|Explain this result in simpler terms.|用更简单的话解释这个结果。
+sidePrompt|Ask about this step…|问问这一步…
+sideAgain|Ask a follow-up…|继续追问这一步…
+sideStep|Side · Step|旁路 · 步骤
+sideBack|Back to walkthrough|返回步骤讲解
+sideSending|Answering…|正在回答…
+sideSend|Send question|发送旁路问题
+stepsTab|Walkthrough|步骤讲解
+whyThis|Why check this?|为什么看这里？
+meaning|What does it mean?|这说明了什么？
+mainTask|Main analysis|主分析
+copyText|Copy|复制
+copied|Copied|已复制
+projects|Projects|项目
+collapseProject|Collapse project|收起项目
+expandProject|Expand project|展开项目
+projectList|Select project|选择项目
+reportAll|Full session|完整会话
+reportThrough|Through this step|截至当前步骤
+reportEvidence|Analysis steps and evidence|分析步骤与证据
+reportIntro|Findings|分析结论
+reportProgress|Analysis in progress|分析过程
+reportTitle|Analysis report|分析报告
+reportSource|View source|查看原始结果
+reportSteps|steps|步分析
+reportSaved|Report exported|报告已导出
+reportExport|Export report|导出报告
+reportCopy|Copy Markdown|复制 Markdown
+reportInfo|Sample details|样本信息
+reportNoData|The report will appear here after the first analysis step.|开始分析后，报告会显示在这里。
+openReport|Read full report|阅读完整报告

@@ -16,6 +16,7 @@ class StepSliderTest {
         AutoCloseable {
         val commits = mutableListOf<Int>()
         var position by mutableIntStateOf(visible.lastIndex)
+        var hovered: Int? = null
         var time = 0L
         private val scene =
             ImageComposeScene(
@@ -35,6 +36,7 @@ class StepSliderTest {
                         position = visible.indexOf(it)
                     },
                     modifier = Modifier.fillMaxWidth().height(28.dp),
+                    hover = { i, _ -> hovered = i },
                 )
             }
 
@@ -57,6 +59,15 @@ class StepSliderTest {
                 type = PointerType.Mouse,
                 buttons = PointerButtons(isPrimaryPressed = kind != PointerEventType.Release),
                 button = if (kind == PointerEventType.Move) null else PointerButton.Primary,
+            )
+            frame()
+        }
+
+        fun hover(x: Float) {
+            scene.sendPointerEvent(
+                PointerEventType.Move,
+                Offset(x, 14 * scale),
+                type = PointerType.Mouse,
             )
             frame()
         }
@@ -114,6 +125,21 @@ class StepSliderTest {
                 ids.forEachIndexed { i, id ->
                     t.click(t.tick(i) - .6f)
                     assertEquals(id, t.commits.last(), "index=$i count=${ids.size}")
+                }
+            }
+        }
+    }
+
+    @Test
+    fun hoverUsesTheSameCoordinatesButNeverChangesSelection() {
+        val ids = listOf(0, 1, 4, 6, 12, 18)
+        for (density in listOf(1f, 2f)) {
+            Track((823 * density).toInt(), ids, density).use { track ->
+                ids.forEachIndexed { i, id ->
+                    track.hover(track.tick(i) + .4f)
+                    assertEquals(id, track.hovered)
+                    assertEquals(ids.lastIndex, track.position)
+                    assertTrue(track.commits.isEmpty())
                 }
             }
         }

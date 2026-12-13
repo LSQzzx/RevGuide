@@ -117,201 +117,124 @@ fun Shell.guideBar() {
 }
 
 @Composable
-private fun Shell.note(id: String, text: String, emphasis: Boolean = false) {
-    if (text.isBlank()) return
-    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        Text(
-            t(id),
-            fontSize = 12.sp,
-            color = if (emphasis) accent else quiet,
-            fontWeight = FontWeight.Medium,
-        )
-        SelectionContainer {
-            Text(
-                text,
-                fontSize = if (emphasis) 15.sp else 14.sp,
-                lineHeight = 21.sp,
-                fontWeight = if (emphasis) FontWeight.Medium else FontWeight.Normal,
-            )
-        }
-    }
-}
-
-@Composable
 fun Shell.lessonPanel() {
     val ctrl = desk.ctrl
     val f = guideFrame() ?: return
     val l = f.lesson
     val s = l.step
     val d = s.d
+    val i = l.number - 1
     val pending = f.phase == "inspecting"
-    var taskOpen by remember(ctrl.session) { mutableStateOf(false) }
-    if (ctrl.goal.isNotEmpty()) {
-        Column(
-            hit(Modifier.fillMaxWidth(), false) { taskOpen = !taskOpen }
-                .background(panel)
-                .padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(3.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(t("origin"), Modifier.weight(1f), color = quiet, fontSize = 12.sp)
-                Glyph(if (taskOpen) "down" else "expand", 13, quiet)
-            }
-            Text(
-                ctrl.goal,
-                maxLines = if (taskOpen) Int.MAX_VALUE else 2,
-                overflow = TextOverflow.Ellipsis,
-                fontSize = 13.sp,
-            )
-        }
-    }
-    Row(
-        Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(7.dp),
-    ) {
-        if (!pending)
-            Text(
-                "#${l.number}",
-                fontFamily = FontFamily.Monospace,
-                fontSize = 13.sp,
-                color = accent,
-            )
-        Text(t(s.displayOp), modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-        Text(
-            t(if (s.failure) "failedOp" else f.phase),
-            fontSize = 12.sp,
-            color = if (s.failure) warn else quiet,
-        )
-    }
     if (ctrl.running) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp), color = accent)
-    note("aim", d.objective, true)
-    toolCard(s, f.symbol, pending)
-    if (d.op != "finish") {
-        note("why", l.why.ifBlank { d.observation })
-        if (d.observation.isNotBlank() && d.observation != l.why && l.why.isNotBlank())
-            note("basedOn", d.observation)
-    }
-    if (f.target.isNotEmpty()) {
-        Row(
-            hit(Modifier.fillMaxWidth(), false) {
+    if (pending) {
+        Text(t(f.phase) + "  ·  " + t(d.op), color = accent, fontSize = 13.sp)
+        Text(d.objective, fontWeight = FontWeight.Medium, fontSize = 16.sp, lineHeight = 24.sp)
+        toolCard(s, f.symbol, true)
+        Text(hint(d), color = quiet)
+    } else {
+        stepAnchor(
+            s,
+            i,
+            f.target,
+            f.symbol,
+            if (f.target.isBlank()) null
+            else {
+                {
                     goto("browser")
                     desk.guide.show(f)
                 }
-                .background(accent.copy(.09f))
-                .padding(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(7.dp),
-        ) {
-            Glyph("code", 16, accent)
-            Text(
-                listOf(f.symbol, f.target).filter { it.isNotBlank() }.joinToString("  "),
-                Modifier.weight(1f),
-                color = accent,
-                fontFamily = FontFamily.Monospace,
-                fontSize = 12.sp,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Glyph("expand", 15, accent)
+            },
+        )
+    }
+    if (d.op == "finish") {
+        if (!pending) {
+            Text(t(s.displayOp), fontWeight = FontWeight.Medium, fontSize = 16.sp)
+            SelectionContainer { Text(l.conclusion, lineHeight = 24.sp) }
+            TextButton({ goto("report") }) { Text(t("openReport"), color = accent) }
         }
-    }
-    if (pending) note("lookFor", hint(d))
-    else if (s.failure) note("failedOp", s.result.removePrefix("Error: "))
-    else if (d.op != "finish") {
-        val excerpt = l.excerpt
-        if (excerpt.isNotBlank()) {
-            Column(
-                Modifier.fillMaxWidth().background(panel, RoundedCornerShape(9.dp)).padding(11.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Text(t("actual"), color = quiet, fontSize = 12.sp)
-                SelectionContainer {
-                    Text(
-                        excerpt,
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 13.sp,
-                        lineHeight = 19.sp,
-                    )
-                }
-            }
-        } else Text(t("emptyResult"), color = warn)
-        l.review?.let { if (it.observation != l.conclusion) note("observation", it.observation) }
-        if (l.conclusion.isBlank() && s.result.isNotBlank() && d.op !in listOf("import", "manual"))
-            Text(
-                t(if (ctrl.running) "awaitingReview" else "reviewLater"),
-                color = quiet,
-                fontSize = 12.sp,
-            )
-    }
-    if (!pending) {
-        note("finding", l.conclusion, true)
-        if (s.openCheck == null || !desk.history.live || ctrl.review == null)
-            note("nextAim", l.next)
-    }
-    if (s.refs.isNotEmpty()) {
-        Text(t("sourceSteps"), color = quiet, fontSize = 12.sp)
-        Row(
-            Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            for (n in s.refs.filter { it - 1 in ctrl.visibleIndices }) {
-                val evidence = ctrl.steps.getOrNull(n - 1) ?: continue
-                Text(
-                    "#$n  " + t(evidence.displayOp) + " ↗",
-                    hit { jump(n - 1) }.background(panel).padding(8.dp),
-                    fontSize = 12.sp,
-                    color = accent,
-                )
-            }
+    } else {
+        val why = l.why.ifBlank { l.prior }
+        if (why.isNotBlank()) {
+            Text(t("whyThis"), fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            SelectionContainer { Text(why, lineHeight = 24.sp) }
         }
-    }
-    if (!pending && s.result.isNotBlank() && s.result != d.assessment) {
-        var open by remember(s) { mutableStateOf(false) }
-        Column(Modifier.fillMaxWidth().background(panel, RoundedCornerShape(10.dp))) {
+        if (!pending) {
+            val tool = remember(s, zh, f.symbol, sample) { toolDetails(s, sample, f.symbol, zh) }
+            var expanded by remember(i, ctrl.session) { mutableStateOf(false) }
             Row(
-                hit(Modifier.fillMaxWidth()) { open = !open }.padding(10.dp),
+                hit(Modifier.fillMaxWidth()) { expanded = !expanded }.padding(vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(9.dp),
             ) {
                 Glyph("code", 16, quiet)
-                Text(
-                    t("toolRaw") + " · " + d.op,
-                    Modifier.padding(start = 8.dp).weight(1f),
-                    fontSize = 13.sp,
-                )
-                Glyph(if (open) "down" else "expand", 14, quiet)
+                Text(tool?.name ?: t(d.op), Modifier.weight(1f), fontSize = 13.sp, color = quiet)
+                Glyph(if (expanded) "down" else "chevron", 15, quiet)
             }
-            if (open)
-                SelectionContainer {
-                    Text(
-                        s.result,
-                        Modifier.padding(10.dp),
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 12.sp,
-                        lineHeight = 18.sp,
-                    )
+            if (tool != null) {
+                Text(tool.action, fontSize = 13.sp, color = quiet, lineHeight = 20.sp)
+                if (expanded && tool.summary.isNotBlank())
+                    Text(tool.summary, color = accent, fontSize = 12.sp)
+            }
+            val output = if (expanded) s.result else l.excerpt
+            if (output.isNotBlank()) {
+                Row(
+                    Modifier.fillMaxWidth()
+                        .background(panel, RoundedCornerShape(10.dp))
+                        .padding(12.dp, 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.weight(1f)) {
+                        SelectionContainer {
+                            Text(
+                                output,
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 13.sp,
+                                lineHeight = 20.sp,
+                            )
+                        }
+                    }
+                    copyButton(output)
                 }
+            }
+            if (expanded && l.prior.isNotBlank() && l.prior != why) Text(l.prior, color = quiet)
+            if (l.conclusion.isNotBlank()) {
+                Text(t("meaning"), fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                SelectionContainer { Text(l.conclusion, lineHeight = 24.sp) }
+            } else if (d.op !in listOf("manual", "import"))
+                Text(
+                    t(if (ctrl.running) "awaitingReview" else "reviewLater"),
+                    fontSize = 13.sp,
+                    color = quiet,
+                )
         }
     }
-    val previous = ctrl.visibleIndices.filter { it < l.number - 1 }.takeLast(5)
-    if (previous.isNotEmpty()) {
-        Text(t("previousSteps"), color = quiet, fontSize = 12.sp)
-        for (i in previous.reversed()) {
-            val step = ctrl.steps.getOrNull(i) ?: continue
+    if (!pending) {
+        askButton(i)
+        if (
+            l.next.isNotBlank() &&
+                (s.openCheck == null || ctrl.review == null || !desk.history.live)
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Glyph("expand", 15, quiet)
+                Text(t("nextAim") + " · " + l.next, color = quiet, lineHeight = 22.sp)
+            }
+        }
+        val links = s.refs.filter { it - 1 in ctrl.visibleIndices }
+        if (links.isNotEmpty()) {
+            Text(t("sourceSteps"), fontSize = 12.sp, color = quiet)
             Row(
-                hit(Modifier.fillMaxWidth()) { jump(i) }.padding(vertical = 5.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text("#${i+1}", color = if (step.failure) warn else quiet, fontSize = 12.sp)
-                Text(
-                    step.d.objective.ifBlank { t(step.d.op) },
-                    Modifier.weight(1f),
-                    fontSize = 13.sp,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Glyph("expand", 14, quiet)
+                for (n in links) {
+                    val prior = ctrl.steps.getOrNull(n - 1) ?: continue
+                    Text(
+                        "#$n  " + t(prior.displayOp),
+                        hit { jump(n - 1) }.background(accent.copy(.08f)).padding(9.dp, 5.dp),
+                        fontSize = 12.sp,
+                        color = accent,
+                    )
+                }
             }
         }
     }

@@ -14,6 +14,17 @@ class Desk(val ui: Shell) {
     val scope = CoroutineScope(dispatcher + SupervisorJob())
     var busy by mutableStateOf(false)
     var branches by mutableStateOf(store.branches())
+    var projectThreads by mutableStateOf<Map<String, List<Session>>>(emptyMap())
+
+    fun refreshProjects() {
+        projectThreads =
+            store
+                .query("SELECT branch,id,goal,state FROM sessions ORDER BY rowid DESC") {
+                    it.getString(1) to Session(it.getString(2), it.getString(3), it.getString(4))
+                }
+                .groupBy({ it.first }, { it.second })
+    }
+
     var current by mutableStateOf<Branch?>(null)
     var info by mutableStateOf("")
     var results by mutableStateOf(listOf<String>())

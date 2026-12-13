@@ -1,6 +1,7 @@
 package rev
 
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.*
 import androidx.compose.foundation.layout.*
@@ -9,6 +10,8 @@ import androidx.compose.material.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.*
 import androidx.compose.ui.graphics.vector.PathParser
@@ -21,6 +24,16 @@ import androidx.compose.ui.unit.*
 /** One monochrome stroke weight for navigation, playback and composer controls. */
 private val paths =
     mapOf(
+        "bubble" to
+            "M21 11Q21 19 12 19H9L4 22L5 17Q3 15 3 11Q3 3 12 3Q21 3 21 11ZM9 9Q9 6 12 6Q15 6 15 9Q15 10 13 11Q12 11.5 12 13M12 15.5V15.7",
+        "copy" to
+            "M10 8H19Q21 8 21 10V19Q21 21 19 21H10Q8 21 8 19V10Q8 8 10 8ZM5 16Q3 16 3 14V5Q3 3 5 3H14Q16 3 16 5",
+        "chevron" to "M9 6L15 12L9 18",
+        "openFolder" to
+            "M3 18V6Q3 4 5 4H10L12 7H19Q21 7 21 9M3 18Q3 20 5 20H18Q19 20 20 18L22 11H6Z",
+        "out" to "M5 19L18 6M6 6H18V18",
+        "download" to "M12 3V15M7 10L12 15L17 10M4 15V19Q4 21 6 21H18Q20 21 20 19V15",
+        "pin" to "M8 3H16L15 10L19 14H5L9 10ZM12 14V21",
         "sidebar" to "M5 4H19Q21 4 21 6V18Q21 20 19 20H5Q3 20 3 18V6Q3 4 5 4ZM9 4V20",
         "agent" to "M5 4H19Q21 4 21 6V18Q21 20 19 20H5Q3 20 3 18V6Q3 4 5 4ZM15 4V20",
         "new" to
@@ -79,11 +92,11 @@ fun Glyph(key: String, size: Int = 17, color: Color = LocalContentColor.current)
 val Shell.line
     get() = if (dark) Color(0xff383838) else Color(0xffe6e6e6)
 val Shell.nav
-    get() = if (dark) Color(0xff191919) else Color(0xfff7f7f7)
+    get() = if (dark) Color(0xff191a1b) else Color(0xfff8f9fa)
 val Shell.quiet
-    get() = if (dark) Color(0xffa3a3a3) else Color(0xff707070)
+    get() = if (dark) Color(0xffa3a3a3) else Color(0xff676a70)
 val Shell.selected
-    get() = if (dark) Color(0xff343434) else Color(0xffe9e9e9)
+    get() = if (dark) Color(0xff353639) else Color(0xffe9eaed)
 val Shell.positive
     get() = if (dark) green else Color(0xff188156)
 val Shell.warn
@@ -151,7 +164,7 @@ fun Shell.navItem(
 ) {
     val workspace = icon in pages.take(5)
     Row(
-        hit(Modifier.fillMaxWidth().height(34.dp), active && !workspace, action = action)
+        hit(Modifier.fillMaxWidth().height(36.dp), active && !workspace, action = action)
             .padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -192,79 +205,244 @@ fun Shell.mark(size: Int = 32) {
 }
 
 @Composable
-fun Shell.navigation() {
-    Column(Modifier.fillMaxSize().background(nav).padding(horizontal = 10.dp)) {
-        Row(
-            Modifier.height(48.dp).fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.End,
-        ) {
-            tool("sidebar") { toggle("left") }
+private fun Shell.projectFolder(root: Branch) {
+    val active = desk.current?.sample == root.sample
+    val branch = if (active) desk.current ?: root else root
+    val key = "project.${root.sample}.open"
+    var open by
+        remember(root.sample) {
+            mutableStateOf(prefs.getProperty(key, active.toString()).toBoolean())
         }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            navItem("new", t("newAnalysis"), page == "home", "⌘N") { goto("home") }
-            navItem("search", t("search"), page == "search", "⇧⌘F") { goto("search") }
-            navItem("import", t("import"), shortcut = "⇧⌘O") { importSample() }
-            if (sample.isNotEmpty()) {
-                section(t("workspace"))
-                pages.take(5).forEach { id -> navItem(id, t(id), page == id) { goto(id) } }
+    val sessions = if (active) desk.ctrl.sessions else desk.projectThreads[branch.id].orEmpty()
+    fun expand(value: Boolean) {
+        open = value
+        prefs[key] = value.toString()
+    }
+    val angle by animateFloatAsState(if (open) 90f else 0f, tween(185))
+    Row(Modifier.fillMaxWidth().height(36.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(hit(Modifier.size(25.dp)) { expand(!open) }, contentAlignment = Alignment.Center) {
+            Box(
+                Modifier.rotate(angle).semantics {
+                    contentDescription = t(if (open) "collapseProject" else "expandProject")
+                }
+            ) {
+                Glyph("chevron", 14, quiet)
             }
-            section(t("samples"))
-            if (desk.branches.isEmpty()) {
+        }
+        Row(
+            hit(Modifier.weight(1f).fillMaxHeight()) {
+                if (active) expand(!open)
+                else if (!desk.busy) {
+                    expand(true)
+                    desk.work { desk.select(branch) }
+                }
+            },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(9.dp),
+        ) {
+            Glyph(if (open) "openFolder" else "folder", 18)
+            Text(
+                root.file,
+                Modifier.weight(1f),
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (active) tool("browser", t("browser")) { goto("browser") }
+    }
+    AnimatedVisibility(
+        open,
+        enter = expandVertically(tween(210), expandFrom = Alignment.Top) + fadeIn(tween(165)),
+        exit = shrinkVertically(tween(190), shrinkTowards = Alignment.Top) + fadeOut(tween(115)),
+    ) {
+        Column(
+            Modifier.fillMaxWidth()
+                .padding(start = 31.dp, bottom = 4.dp)
+                .drawBehind {
+                    if (size.height > 8.dp.toPx())
+                        drawLine(
+                            line,
+                            androidx.compose.ui.geometry.Offset(0f, 4.dp.toPx()),
+                            androidx.compose.ui.geometry.Offset(0f, size.height - 4.dp.toPx()),
+                            1.dp.toPx(),
+                        )
+                }
+                .padding(start = 9.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            if (sessions.isEmpty()) {
                 Text(
-                    t("noSamples"),
-                    Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                    color = quiet,
+                    t("new"),
+                    hit(Modifier.fillMaxWidth()) {
+                            if (active) desk.ctrl.chooseSession(Session("", "", "ready"))
+                            else desk.work { desk.select(branch) }
+                        }
+                        .padding(8.dp),
                     fontSize = 13.sp,
+                    color = quiet,
                 )
             }
-            desk.branches
-                .distinctBy { it.sample }
-                .asReversed()
-                .forEach { b ->
-                    val active = b.sample == desk.current?.sample
-                    navItem("folder", b.file) {
-                        if (active && host.active?.isClosed == false) goto("browser")
-                        else desk.work { desk.select(b) }
+            for (s in sessions) {
+                val current = active && desk.ctrl.session == s.id
+                Row(
+                    hit(Modifier.fillMaxWidth().height(34.dp), current) {
+                            desk.ctrl.chooseSession(s, branch)
+                        }
+                        .padding(horizontal = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                ) {
+                    Text(
+                        s.goal.lineSequence().firstOrNull().orEmpty(),
+                        Modifier.weight(1f),
+                        fontSize = 13.sp,
+                        color = if (current) fg else quiet,
+                        fontWeight = if (current) FontWeight.Medium else FontWeight.Normal,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (current) Box(Modifier.size(6.dp).background(accent, CircleShape))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Shell.compactNav() {
+    Column(
+        Modifier.fillMaxSize().background(nav).padding(top = 44.dp, bottom = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        tool("sidebar") { toggle("left") }
+        Spacer(Modifier.height(12.dp))
+        Column(
+            Modifier.weight(1f).verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            tool("new", t("newAnalysis"), page == "home") { goto("home") }
+            tool("search", active = page == "search") { goto("search") }
+            tool("import") { importSample() }
+            if (sample.isNotBlank()) {
+                Spacer(Modifier.height(16.dp))
+                for (id in pages.take(5)) tool(id, active = page == id) { goto(id) }
+            }
+            var choosing by remember { mutableStateOf(false) }
+            Box {
+                tool("folder", t("projectList"), enabled = desk.branches.isNotEmpty()) {
+                    choosing = true
+                }
+                DropdownMenu(choosing, { choosing = false }) {
+                    desk.branches
+                        .distinctBy { it.sample }
+                        .asReversed()
+                        .forEach { b ->
+                            DropdownMenuItem({
+                                choosing = false
+                                if (b.sample == desk.current?.sample) goto("browser")
+                                else desk.work { desk.select(b) }
+                            }) {
+                                Text(b.file)
+                            }
+                        }
+                }
+            }
+        }
+        tool("settings", active = page == "settings") { goto("settings") }
+    }
+}
+
+@Composable
+fun Shell.navigation() {
+    BoxWithConstraints(Modifier.fillMaxSize().background(nav)) {
+        if (maxWidth < 175.dp) {
+            compactNav()
+            return@BoxWithConstraints
+        }
+        Column(Modifier.fillMaxSize().padding(horizontal = 10.dp)) {
+            Row(
+                Modifier.height(56.dp).fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.End,
+            ) {
+                tool("sidebar") { toggle("left") }
+            }
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                navItem("new", t("newAnalysis"), page == "home", "⌘ N") { goto("home") }
+                navItem("search", t("search"), page == "search", "⇧⌘ F") { goto("search") }
+                navItem("import", t("import"), shortcut = "⇧⌘ O") { importSample() }
+                if (sample.isNotBlank()) {
+                    section(t("workspace"))
+                    pages.take(5).forEach { id -> navItem(id, t(id), page == id) { goto(id) } }
+                }
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 13.dp, start = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        t("projects"),
+                        Modifier.weight(1f),
+                        fontSize = 12.sp,
+                        color = quiet,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    tool("import", t("import")) { importSample() }
+                }
+                if (desk.branches.isEmpty())
+                    Text(
+                        t("noSamples"),
+                        Modifier.padding(10.dp, 4.dp),
+                        color = quiet,
+                        fontSize = 13.sp,
+                    )
+                desk.branches
+                    .distinctBy { it.sample }
+                    .asReversed()
+                    .forEach { b -> key(b.sample) { projectFolder(b) } }
+                val hypotheses =
+                    desk.ctrl.steps
+                        .take(desk.history.index + 1)
+                        .hypotheses(desk.ctrl.visibleIndices.toSet())
+                if (hypotheses.isNotEmpty()) {
+                    var show by remember { mutableStateOf(false) }
+                    Row(
+                        hit(Modifier.fillMaxWidth().padding(top = 14.dp)) { show = !show }
+                            .padding(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            t("hyp") + "  ·  " + hypotheses.size,
+                            Modifier.weight(1f),
+                            color = quiet,
+                            fontSize = 12.sp,
+                        )
+                        Glyph(if (show) "down" else "chevron", 14, quiet)
                     }
-                    if (active) {
-                        desk.ctrl.sessions.forEach { s ->
-                            Text(
-                                s.goal.lineSequence().firstOrNull().orEmpty(),
-                                hit(
-                                        Modifier.fillMaxWidth().padding(start = 25.dp),
-                                        s.id == desk.ctrl.session,
-                                    ) {
-                                        desk.ctrl.chooseSession(s)
-                                    }
-                                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                                color = if (s.id == desk.ctrl.session) fg else quiet,
-                                fontSize = 13.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                    AnimatedVisibility(show) {
+                        Column {
+                            hypotheses.forEach { (title, v) ->
+                                item("●  " + title, color = phaseColor(v.value.phase)) {
+                                    jump(v.index)
+                                }
+                            }
                         }
                     }
                 }
-            val hypotheses =
-                desk.ctrl.steps
-                    .take(desk.history.index + 1)
-                    .hypotheses(desk.ctrl.visibleIndices.toSet())
-            if (hypotheses.isNotEmpty()) {
-                section(t("hyp"))
-                hypotheses.forEach { (title, v) ->
-                    item("●  " + title, color = phaseColor(v.value.phase)) { jump(v.index) }
+            }
+            Divider(color = line)
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.weight(1f)) {
+                    navItem("settings", t("settings"), page == "settings", "⌘,") {
+                        goto("settings")
+                    }
                 }
+                tool("theme", t(if (dark) "light" else "dark")) { changeTheme(!dark) }
             }
-        }
-        Row(
-            Modifier.fillMaxWidth().padding(vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(Modifier.weight(1f)) {
-                navItem("settings", t("settings"), page == "settings", "⌘,") { goto("settings") }
-            }
-            tool("theme", t(if (dark) "light" else "dark")) { changeTheme(!dark) }
         }
     }
 }
