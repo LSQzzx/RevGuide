@@ -2,6 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export JAVA_HOME=$(/usr/libexec/java_home -v 21)
+version=$(scripts/version)
 scripts/build
 dest=${REV_APP_DIR:-dist}
 stage=build/mac
@@ -10,7 +11,7 @@ mkdir -p "$stage/input" "$dest"
 if [[ -d "$app" ]]; then mv "$app" "$stage/old-$(date +%s).app"; fi
 iconutil -c icns app/build/icons/RevGuide.iconset -o build/RevGuide.icns
 cp build/boot.jar "$stage/input"
-"$JAVA_HOME/bin/jpackage" --type app-image --icon build/RevGuide.icns --dest "$stage" --name RevGuide --app-version 1.4.3 \
+"$JAVA_HOME/bin/jpackage" --type app-image --icon build/RevGuide.icns --dest "$stage" --name RevGuide --app-version "$version" \
  --mac-package-identifier org.revguide.desktop --input "$stage/input" --main-jar boot.jar --main-class Boot \
  --add-modules ALL-MODULE-PATH --java-options '-Xshare:off' --java-options '-Xmx4g' \
  --java-options '-Djava.system.class.loader=ghidra.GhidraClassLoader' \
@@ -28,7 +29,7 @@ app.classpath=$APPDIR/engine/Ghidra/Framework/Utility/lib/Utility.jar
 ' "$data/RevGuide.cfg"
 grep -q Utility.jar "$data/RevGuide.cfg"
 cp scripts/native "$data/"
-if [[ -f docs/THIRD_PARTY.md ]]; then cp docs/THIRD_PARTY.md "$data/"; fi
+cp LICENSE docs/THIRD_PARTY.md "$data/"
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"
 if [[ -d "$dest/RevGuide.app" ]]; then mv "$dest/RevGuide.app" "$stage/previous-$(date +%s).app"; fi

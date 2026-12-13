@@ -96,3 +96,7 @@ All 41 JUnit tests, scripts/check with the mounted reader test, the standalone s
 All 42 JUnit tests passed. The staged build, scripts/check, standalone smoke and read-only image runs passed. The image digest and the app signature verified. The source-built demo exercised a narrow walkthrough with wheel input in both directions. The side question test used a loopback response with heading, emphasis, inline code and a fenced block. The stored exchange survived restart and stayed out of the main session report. The mounted report also passed its wheel, paging and drag checks.
 
 Inspected the 265 dp and 360–366 dp sidebar previews. In the first narrow preview the end of a long reply was visible while the question was offscreen. Positioning the list at the latest turn restored the question and beginning of the reply. After restarting the local app, switched between the two right tabs without sending a question and restored the original completed report at its final evidence entries. User session, step, branch, question and usage rows matched the pre-upgrade digest. No external model was called for this layout change.
+
+## v1.4.4
+
+Validated the workflow with actionlint and checked stable and invalid version inputs. The local JDK 21 build, smoke test, signed app packaging, DMG digest, bundled notices and isolated read-only image run passed on Apple Silicon. Documentation screenshots use the compiled teaching fixture and deterministic responses. The release job repeats the packaging and mounted image checks on GitHub.

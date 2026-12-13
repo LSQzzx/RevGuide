@@ -23,10 +23,25 @@ scripts/smoke opens a real window using an isolated temporary home. scripts/chec
 
 To opt into real-model integration, start an OpenAI-compatible server on 127.0.0.1:18851 with model alias revtest and no key, then run REV_MODEL=1 scripts/smoke. This sends only the bundled fixture context to that endpoint. The integration test has a timeout. Production sessions have no step cap. REV_SHOT can point to a PNG for a local screenshot of the test window.
 
-Packaging creates an ad-hoc signed app for local use. The output contains the engine, JVM and app dependencies. The image and its digest live in dist. Verify using shasum -a 256 -c dist/RevGuide-1.4.3-arm64.dmg.sha256.
+Packaging creates an ad-hoc signed app for local use. The output contains the engine, JVM and app dependencies. The image and its digest live in dist. Verify with scripts/verify-image or run shasum -a 256 -c on the checksum file inside dist.
 
 The desktop pipeline tests side questions with a loopback text-only HTTP fixture in the temporary workspace. It simulates a wheel event on the report, hovers an earlier timeline node and clicks its question action while the main cursor stays put. The restart pass verifies the stored response. To run just the side question with a real local model in the pipeline, start a compatible text server at 127.0.0.1:18851 with alias revtest and no key, then use REV_PIPELINE=1 REV_SIDE_MODEL=1 scripts/smoke. This sends the compiled teaching example, not a production workspace. REV_GUIDE_PREVIEW can point to an existing directory to render isolated component previews.
 
 The second JVM of scripts/check dispatches wheel input to the actual mounted report card after opening an immutable history step. The smoke suite checks that a single wheel event produces one displacement at the center and in the margin. Keep this check alongside the offscreen Compose test, which cannot validate Swing event routing.
 
 The report, walkthrough and side conversations share the blocks and inline formatting in Reading.kt. Keep the report as a lazy list of blocks and use one sidebar item per conversation turn. The sidebar smoke test sends wheel events over a narrow walkthrough. With REV_GUIDE_PREVIEW set, compare Walkthrough, GuideNarrow, SideStart, SideQuestion and SideNarrow with Reading.
+
+## GitHub Releases
+
+The macOS Release workflow runs for a newly created stable version tag such as `v1.4.4`. A regular branch push, a pull request or a prerelease tag does not publish an installer. Tag a tested commit already on the remote main branch. The job verifies the tag format and ancestry before downloading Ghidra. The first version component must be positive for macOS packaging.
+
+```sh
+git switch main
+git push origin main
+git tag -a v1.4.5 -m "RevGuide 1.4.5"
+git push origin v1.4.5
+```
+
+Use the next unused version and push a single release tag. The workflow runs on a macOS 15 ARM64 runner, installs JDK 21, verifies the Ghidra archive, builds native helpers and fixtures, runs tests, builds the app and checks the mounted disk image. Only then does GitHub CLI publish the DMG and SHA-256 file using the job token. No developer token or model key is required. The installer uses an ad-hoc signature and has no Apple notarization.
+
+For local packaging, scripts/version reads the latest reachable stable tag. Set `REV_TAG=v1.4.5` for a candidate or a source archive without Git metadata. Set `REV_APP_DIR` to a separate output directory if the standard app is running. Keep both variables consistent through package, dmg and verify-image. Run the checksum command in the same directory as the downloaded files. For a transient runner failure, rerun the failed job on the same commit. For a code fix, use a new patch tag. Inspect draft releases before retrying an interrupted upload.
