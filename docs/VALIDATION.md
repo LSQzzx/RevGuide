@@ -100,3 +100,5 @@ Inspected the 265 dp and 360–366 dp sidebar previews. In the first narrow prev
 ## v1.4.4
 
 Validated the workflow with actionlint and checked stable and invalid version inputs. The local JDK 21 build, smoke test, signed app packaging, DMG digest, bundled notices and isolated read-only image run passed on Apple Silicon. Documentation screenshots use the compiled teaching fixture and deterministic responses. The release job repeats the packaging and mounted image checks on GitHub.
+
+The initial GitHub build on macOS 15 passed packaging and digest checks. Xcode 16.4 then interpreted the input path after -verify_arch as an additional architecture. Putting the executable before the command passed the local mounted image test again. The full smoke checks remain enabled on the hosted runner.
