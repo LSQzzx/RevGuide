@@ -40,3 +40,5 @@
 - v1.4.0 · Added animated project folders and a compact icon rail, a scrollable report with report-range controls, per-step side conversations, and hoverable timeline nodes. Removed the redundant recent-steps list. The side panel retains tool output and native evidence navigation.
 
 - v1.4.1 · Reduced vertical scroll travel in Listing and Decompiler from three lines to one unit per standard notch. Added quarter-line, half-line and original-speed choices with fractional trackpad accumulation.
+
+- v1.4.2 · Give the report its own reader and wheel handling, cover the side gutters, add keyboard navigation, and expose copy and export without a clipped menu.
