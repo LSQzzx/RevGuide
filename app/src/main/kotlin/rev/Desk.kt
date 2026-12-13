@@ -129,6 +129,7 @@ class Desk(val ui: Shell) {
                 }
                 Host.edt {
                     ui.save()
+                    ui.codeScroll.close()
                     host.shutdown()
                 }
                 store.close()

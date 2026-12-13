@@ -293,3 +293,9 @@ reportCopy|Copy Markdown|复制 Markdown
 reportInfo|Sample details|样本信息
 reportNoData|The report will appear here after the first analysis step.|开始分析后，报告会显示在这里。
 openReport|Read full report|阅读完整报告
+wheelSpeed|Ghidra vertical scroll per notch|Ghidra 垂直滚动速度
+wheelQuarter|¼ line|¼ 行
+wheelHalf|½ line|½ 行
+wheelLine|1 line|1 行
+wheelNative|Native (3 lines)|原生（3 行）
+wheelHint|Applies immediately to Listing and Decompiler. Trackpad motion scales proportionally. Shift-scroll stays horizontal.|仅对汇编和反编译区生效。触控板按比例滚动，按住 Shift 仍可横向滚动。
