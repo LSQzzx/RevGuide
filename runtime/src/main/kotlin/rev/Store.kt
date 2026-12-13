@@ -82,15 +82,18 @@ class Store(val home: File) : AutoCloseable {
         }
     }
 
-    fun history(id: String) =
+    fun history(id: String) = historyRows(id).map { it.second }
+
+    fun historyRows(id: String) =
         query("SELECT * FROM steps WHERE branch=? ORDER BY seq", id) {
-            Step(
-                Decision(obj(it.getString("args")), it.getInt("inp"), it.getInt("outp")),
-                it.getString("result"),
-                it.getString("snap"),
-                it.getString("session"),
-                it.getDouble("cost").takeUnless { _ -> it.wasNull() },
-            )
+            it.getInt("seq") to
+                Step(
+                    Decision(obj(it.getString("args")), it.getInt("inp"), it.getInt("outp")),
+                    it.getString("result"),
+                    it.getString("snap"),
+                    it.getString("session"),
+                    it.getDouble("cost").takeUnless { _ -> it.wasNull() },
+                )
         }
 
     fun append(id: String, n: Int, s: Step) = transaction {

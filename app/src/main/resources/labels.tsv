@@ -207,3 +207,39 @@ edges|links|条连线
 graphHelp|Drag cards to arrange · Scroll to zoom · Click a card for details|拖动节点调整布局 · 滚轮缩放 · 点击卡片查看详情
 noLinks|No matching nodes|没有符合条件的节点
 openStep|Open step|查看这一步
+toolLabel|Tool|使用工具
+toolAction|Operation|实际操作
+toolSummary|Result|执行结果
+toolRaw|Raw output|原始输出
+skippedFail|Failed · not added to the timeline|调用失败，未记入时间轴
+skippedEmpty|No matches · not added to the timeline|未返回有效内容，未记入时间轴
+skippedSame|Unchanged · reuse step|结果相同，沿用步骤
+tool.import|Load and analyze {file} in a local project|将 {file} 导入本地项目并执行静态分析
+tool.program|Inspect the format, architecture, image base and entry points|查看文件格式、架构、加载基址和入口地址
+tool.functions|List internal functions{query} starting at row {start}|从第 {start} 项开始列出程序内部函数{query}
+tool.strings|Find defined strings{query} starting at row {start}|从第 {start} 项开始查找已定义的字符串{query}
+tool.decompile|Translate the function at {target} to C-like pseudocode|将 {target} 所在函数反编译为类 C 伪代码
+tool.listing|Read assembly at {target}, starting at instruction {start}|查看 {target} 起的汇编，从第 {start} 条指令开始
+tool.navigate|Jump to {target} and inspect the assembly|定位到 {target} 并查看附近的汇编指令
+tool.calls|Look up callers and callees of {target}|查找谁调用了 {target}，以及它调用了哪些函数
+tool.references|List references to {target} starting at row {start}|查找引用 {target} 的位置，从第 {start} 项开始
+tool.data|Read {length} bytes from {target}|从 {target} 读取 {length} 字节
+tool.recall|Retrieve previous evidence{query} {source} from offset {offset}|从会话记录检索证据{query} {source}，偏移 {offset}
+tool.rename|Rename the function at {target} to {name}|将 {target} 所在函数改名为 {name}
+tool.variable|Update variable {old} in {target} to {name} {type}|在 {target} 中将变量 {old} 更新为 {name} {type}
+tool.comment|Add an annotation at {target}|在 {target} 添加注释
+tool.signature|Update parameters and return type of {target}|修改 {target} 的参数与返回类型
+tool.structure|Create the structure {name} with {size} bytes|创建结构体 {name}，大小 {size} 字节
+tool.manual|Capture an updated program checkpoint|记录程序修改后的状态
+tool.filter| matching “{term}”|，匹配“{term}”
+tool.rows|{count} entries returned|返回 {count} 项
+tool.functionsCount|{count} internal functions returned|返回 {count} 个内部函数
+tool.instructions|{count} instructions returned|返回 {count} 条汇编指令
+tool.lines|{count} lines of pseudocode|得到 {count} 行伪代码
+tool.bytes|{count} bytes read|实际读到 {count} 字节
+tool.read|Read completed|已读取
+tool.changed|Change applied and re-decompiled|已应用修改并重新反编译
+tool.saved|Checkpoint saved|已保存程序状态
+tool.noAddress|No address supplied|未提供地址
+tool.end|End of results|已到列表末尾
+tool.history|RevGuide history|RevGuide 历史记录

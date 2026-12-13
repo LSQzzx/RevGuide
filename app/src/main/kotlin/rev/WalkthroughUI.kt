@@ -70,7 +70,7 @@ fun Shell.guideBar() {
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
-                        "#${l.number}  " + t(d.op),
+                        (if (current.phase == "inspecting") "" else "#${l.number}  ") + t(d.op),
                         color = accent,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 12.sp,
@@ -168,7 +168,13 @@ fun Shell.lessonPanel() {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(7.dp),
     ) {
-        Text("#${l.number}", fontFamily = FontFamily.Monospace, fontSize = 13.sp, color = accent)
+        if (!pending)
+            Text(
+                "#${l.number}",
+                fontFamily = FontFamily.Monospace,
+                fontSize = 13.sp,
+                color = accent,
+            )
         Text(t(d.op), modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
         Text(
             t(if (s.failure) "failedOp" else f.phase),
@@ -178,6 +184,7 @@ fun Shell.lessonPanel() {
     }
     if (ctrl.running) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp), color = accent)
     note("aim", d.objective, true)
+    toolCard(s, f.symbol, pending)
     if (d.op != "finish") {
         note("why", l.why.ifBlank { d.observation })
         if (d.observation.isNotBlank() && d.observation != l.why && l.why.isNotBlank())
@@ -264,7 +271,11 @@ fun Shell.lessonPanel() {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Glyph("code", 16, quiet)
-                Text(t("evidence"), Modifier.padding(start = 8.dp).weight(1f), fontSize = 13.sp)
+                Text(
+                    t("toolRaw") + " · " + d.op,
+                    Modifier.padding(start = 8.dp).weight(1f),
+                    fontSize = 13.sp,
+                )
                 Glyph(if (open) "down" else "expand", 14, quiet)
             }
             if (open)

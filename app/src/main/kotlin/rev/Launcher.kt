@@ -251,6 +251,20 @@ class Launcher : GhidraLaunchable {
                 if (System.getenv("REV_PIPELINE") != null) {
                     val c = desk.ctrl
                     c.goal = "从入口开始，解释文件头检查的逻辑"
+                    val beforeSteps = c.steps.size
+                    val beforeRows = desk.store.historyRows(c.branch).size
+                    fun attempt(json:String) {
+                        kotlinx.coroutines.runBlocking { c.run(Model { Decision(obj(json)) }, single=true) }
+                    }
+                    attempt("""{"op":"data"}""")
+                    check("Unrecorded attempt" in c.context(4096) && "Memory" in shell.status)
+                    attempt("""{"op":"functions","query":"__revguide_no_such_function__"}""")
+                    check("No results" in c.context(4096) && "FunctionManager" in shell.status)
+                    check(c.steps.size==beforeSteps && desk.store.historyRows(c.branch).size==beforeRows)
+                    repeat(2) {attempt("""{"op":"functions"}""")}
+                    check("Identical to #" in c.context(4096))
+                    check(c.steps.size==beforeSteps+1 && desk.store.historyRows(c.branch).size==beforeRows+1)
+                    println("ATTEMPTS OK")
                     val actions = listOf("decompile", "comment", "finish").iterator()
                     val test = Model {
                         val op = actions.next()
@@ -301,6 +315,19 @@ class Launcher : GhidraLaunchable {
                     println("GUIDE OK " + desk.guide.frame?.target)
                     check(evidenceGraph(c.steps, "supported").edgeSet().isNotEmpty())
                     check(shell.markdown(c.steps).contains("[#1](#step-1)"))
+                    check(shell.markdown(c.steps).contains("Ghidra · Decompiler"))
+                    check("Unrecorded attempt" !in c.context(4096))
+                    val accepted = c.steps.size
+                    val comment = c.steps.single { it.d.op=="comment" }.d
+                    kotlinx.coroutines.runBlocking { c.run(Model { comment }, single=true) }
+                    check(c.engine.paused && c.steps.size==accepted && f.comment=="Review")
+                    check(c.writeConflicts.single().failure)
+                    check(desk.store.query("SELECT * FROM pending WHERE branch=?",c.branch){1}.isEmpty())
+                    c.engine=Agent()
+                    c.state="finish"
+                    c.persist()
+                    shell.status=""
+                    println("WRITE CONFLICT OK")
                     println("PIPELINE OK")
                 }
                 if (System.getenv("REV_EDITS") != null) {

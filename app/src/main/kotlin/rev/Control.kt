@@ -7,6 +7,12 @@ import kotlinx.serialization.json.*
 class Control(val desk: Desk) {
     val ui = desk.ui
     val steps = mutableStateListOf<Step>()
+    private var log = StepLog()
+    private var attempt: Attempt? = null
+    val writeConflicts = mutableStateListOf<Step>()
+
+    fun storedNumber(index: Int) = log.storedNumber(index)
+
     var goal by mutableStateOf("")
     var input by mutableStateOf("")
     val visibleIndices by derivedStateOf {
@@ -106,11 +112,14 @@ class Control(val desk: Desk) {
         state = s.state
         input = ""
         memory = Memory()
+        attempt = null
     }
 
     fun load() {
         reset()
-        steps.addAll(store.history(branch))
+        val rows = store.historyRows(branch)
+        steps.addAll(log.load(rows))
+        for ((_, s) in rows) if (s.failure && s.d.op in writes) writeConflicts.add(s)
         sessions = store.sessions(branch)
         (sessions.find { it.id == ui.prefs["session.$branch"] } ?: sessions.firstOrNull())?.let(
             ::resume
@@ -133,9 +142,10 @@ class Control(val desk: Desk) {
         }
     }
 
-    fun record(s: Step) {
-        store.append(branch, steps.size + 1, s)
-        steps.add(s)
+    fun record(s: Step): Attempt? {
+        val ignored = log.append(s) { seq, row -> store.append(branch, seq, row) }
+        if (ignored == null) steps.add(s)
+        return ignored
     }
 
     fun reset() {
@@ -145,6 +155,9 @@ class Control(val desk: Desk) {
         sessions = emptyList()
         session = ""
         memory = Memory()
+        attempt = null
+        log = StepLog()
+        writeConflicts.clear()
         steps.clear()
         goal = ""
         input = ""
@@ -179,6 +192,7 @@ class Control(val desk: Desk) {
         if (state == "finish" || state == "stopped") {
             session = ""
             memory = Memory()
+            attempt = null
             desk.guide.clear()
         }
         engine = Agent()
@@ -220,8 +234,19 @@ class Control(val desk: Desk) {
         }
     }
 
-    fun context(limit: Int) =
-        memory.prompt(goal, desk.info, ui.location, steps, limit, visibleIndices.toSet())
+    fun context(limit: Int): String {
+        val visible = visibleIndices.toSet()
+        fun prompt(budget: Int) =
+            memory.prompt(goal, desk.info, ui.location, steps, budget, visible)
+        val last = attempt ?: return prompt(limit)
+        val feedback =
+            Tokens.prefix(last.feedback(), minOf((limit - 136).coerceAtLeast(0), limit / 3, 240)) +
+                "\n"
+        return Tokens.prefix(
+            feedback + prompt(maxOf(128, limit - Tokens.count(feedback) - 4)),
+            limit,
+        )
+    }
 
     suspend fun run(model: Model, single: Boolean = false) {
         if (session.isBlank()) {
@@ -240,7 +265,7 @@ class Control(val desk: Desk) {
                 context(promptLimit).also { promptSize = Tokens.count(it) }
             },
             single,
-        ) { raw ->
+        ) action@{ raw ->
             val refs = (raw.args["evidence"] as? JsonArray).orEmpty().map { it.jsonPrimitive.int }
             val valid = refs.filter { it - 1 in visibleIndices }
             val safeArgs = raw.args.toMutableMap()
@@ -280,16 +305,13 @@ class Control(val desk: Desk) {
                 }
             desk.guide.introduce(d)
             currentCoroutineContext().ensureActive()
+            val writing = d.op in writes
+            if (writing)
+                store.exec("INSERT OR REPLACE INTO pending VALUES(?,?)", branch, d.args.toString())
             val result =
                 try {
-                    if (d.op in writes)
-                        store.exec(
-                            "INSERT OR REPLACE INTO pending VALUES(?,?)",
-                            branch,
-                            d.args.toString(),
-                        )
                     when (d.op) {
-                        in writes -> desk.bridge.write(d, revision).also { desk.saveProgram() }
+                        in writes -> desk.bridge.write(d, revision)
                         "finish" -> d.assessment
                         "navigate" -> desk.bridge.read("listing", d.at)
                         "recall" ->
@@ -306,30 +328,49 @@ class Control(val desk: Desk) {
                         else -> desk.bridge.read(d.op, d.at, d.query, d.offset)
                     }
                 } catch (e: Exception) {
-                    "Error: " + e.message
+                    // Bridge.write rolls back its transaction on failure. A failure saving a
+                    // committed change below must leave the journal intact for recovery.
+                    if (writing) store.exec("DELETE FROM pending WHERE branch=?", branch)
+                    if (e is CancellationException) throw e
+                    "Error: " + (e.message ?: e.javaClass.simpleName)
                 }
+            if (writing && !result.startsWith("Error:")) desk.saveProgram()
             val cost = profile.estimate(d.input, d.output, d.cached)
             val h = desk.history
-            val hash =
-                if (d.op in writes || h.revision != desk.bridge.p.modificationNumber) h.capture()
-                else steps.last().snapshot
-            val step =
-                Step(
-                    desk.bridge.annotate(d, result),
-                    result,
-                    snapshot = hash,
-                    session = session,
-                    cost = cost,
-                )
-            record(step)
-            memory.observe(step)
+            val rawStep = Step(d, result, session = session, cost = cost)
+            val skipped =
+                if (rawStep.noResult) Attempt(rawStep)
+                else {
+                    val hash =
+                        if (writing || h.revision != desk.bridge.p.modificationNumber) h.capture()
+                        else steps.last().snapshot
+                    record(
+                        rawStep.copy(decision = desk.bridge.annotate(d, result), snapshot = hash)
+                    )
+                }
+            memory.observe(rawStep)
+            if (attempt != null) ui.status = ""
+            attempt = skipped
+            if (skipped != null) {
+                ui.status = ui.attemptNotice(skipped)
+                if (writing) {
+                    writeConflicts.removeAll {
+                        it.session == session && it.d.op == d.op && it.d.at == d.at
+                    }
+                    writeConflicts.add(rawStep)
+                }
+                if (writing || memory.repeats >= 4) engine.paused = true
+                if (memory.repeats >= 4) ui.status += "\n" + ui.t("repeated")
+                desk.guide.restore(h.index, desk.guide.follow && ui.page == "browser")
+                return@action result
+            }
+            if (writing)
+                writeConflicts.removeAll {
+                    it.session == session && it.d.op == d.op && it.d.at == d.at
+                }
             if (memory.repeats >= 4) {
                 engine.paused = true
                 ui.status = ui.t("repeated")
-            }
-            if (d.op in writes && result.startsWith("Error:")) {
-                engine.paused = true
-                ui.status = result
             }
             if (d.op == "finish") {
                 state = "finish"

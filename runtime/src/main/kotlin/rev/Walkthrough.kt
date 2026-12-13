@@ -2,7 +2,10 @@ package rev
 
 import kotlinx.serialization.json.*
 
-/** Step numbers always refer to the original branch sequence, even in a filtered view. */
+/**
+ * Step numbers always refer to the visible playback sequence before session filtering, even in a
+ * filtered view.
+ */
 fun sessionIndices(steps: List<Step>, session: String, sessions: Set<String>): List<Int> =
     steps.indices.filter { i ->
         val owner = steps[i].session
@@ -88,7 +91,7 @@ fun List<Step>.lesson(index: Int): Lesson? {
                     !s.failure &&
                     s.result.isNotBlank() &&
                     (it.d.args.str("reviewOf").toIntOrNull() == index + 1 ||
-                        index + 1 in it.evidenceIds)
+                        (!it.previousHidden && index + 1 in it.evidenceIds))
             }
             ?.d
     return Lesson(s, index + 1, review, excerptFor(s, review?.args?.str("quote").orEmpty()))
