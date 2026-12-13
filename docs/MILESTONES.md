@@ -41,3 +41,5 @@
 - v1.4.1 · Measure actual code panel movement at all four wheel settings, including blank margins, small deltas, reverse motion, Shift handling, theme changes and preference persistence.
 
 - v1.4.2 · Check the mounted report in history after a restart, including page switches, margins, fractional input, scope changes, scroll restoration and cursor isolation.
+
+- v1.4.3 · Share report rendering with both assistant tabs. Check rich replies, navigation, narrow widths and independent scrolling with the source-built demo.

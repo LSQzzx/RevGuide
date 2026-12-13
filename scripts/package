@@ -10,7 +10,7 @@ mkdir -p "$stage/input" "$dest"
 if [[ -d "$app" ]]; then mv "$app" "$stage/old-$(date +%s).app"; fi
 iconutil -c icns app/build/icons/RevGuide.iconset -o build/RevGuide.icns
 cp build/boot.jar "$stage/input"
-"$JAVA_HOME/bin/jpackage" --type app-image --icon build/RevGuide.icns --dest "$stage" --name RevGuide --app-version 1.4.2 \
+"$JAVA_HOME/bin/jpackage" --type app-image --icon build/RevGuide.icns --dest "$stage" --name RevGuide --app-version 1.4.3 \
  --mac-package-identifier org.revguide.desktop --input "$stage/input" --main-jar boot.jar --main-class Boot \
  --add-modules ALL-MODULE-PATH --java-options '-Xshare:off' --java-options '-Xmx4g' \
  --java-options '-Djava.system.class.loader=ghidra.GhidraClassLoader' \
