@@ -8,6 +8,8 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
+import androidx.compose.ui.focus.*
+import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.text.*
 import androidx.compose.ui.text.font.*
 import androidx.compose.ui.text.style.TextOverflow
@@ -177,9 +179,7 @@ private fun Shell.reportIds(): List<Int> {
 fun Shell.reportActions() {
     val ids = reportIds()
     val ctrl = desk.ctrl
-    var open by remember { mutableStateOf(false) }
     fun output(save: Boolean) {
-        open = false
         val steps = ctrl.steps.take((ids.lastOrNull() ?: -1) + 1)
         val visible = ids.toSet()
         if (!save) {
@@ -208,25 +208,19 @@ fun Shell.reportActions() {
                 }
         }
     }
-    Box {
-        Row(
-            hit(Modifier.border(1.dp, line, CircleShape), radius = 19) { open = true }
-                .padding(horizontal = 12.dp, vertical = 7.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Glyph("download", 15)
-            Text(t("reportExport"), fontSize = 13.sp)
-            Glyph("down", 14)
-        }
-        DropdownMenu(open, { open = false }) {
-            DropdownMenuItem({ output(true) }, enabled = ids.isNotEmpty() && !desk.busy) {
-                Text(t("export"))
+    // The header is its own short ComposePanel. A dropdown there is clipped to
+    // its height and cannot dismiss on clicks in the separate reading surface.
+    tool("copy", t("reportCopy"), enabled = ids.isNotEmpty()) { output(false) }
+    Row(
+        hit(Modifier.border(1.dp, line, CircleShape), radius = 19) {
+                if (ids.isNotEmpty() && !desk.busy) output(true)
             }
-            DropdownMenuItem({ output(false) }, enabled = ids.isNotEmpty()) {
-                Text(t("reportCopy"))
-            }
-        }
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Glyph("download", 15)
+        Text(t("reportExport"), fontSize = 13.sp)
     }
 }
 
@@ -317,6 +311,7 @@ private fun Shell.stepDetails(i: Int, s: Step, steps: List<Step>, visible: Set<I
     }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun Shell.report(testScroll: LazyListState? = null) {
     val ctrl = desk.ctrl
@@ -332,15 +327,38 @@ fun Shell.report(testScroll: LazyListState? = null) {
     val report = end?.let { steps[it] }
     val parts = remember(report) { reportParts(report?.d?.assessment.orEmpty()) }
     val trace = ids.filter { it != end }
+
+    val focus = remember { FocusRequester() }
     val state =
         testScroll
-            ?: remember(ctrl.session, desk.current?.id, ctrl.fullReport) {
+            ?: remember(ctrl.session, desk.current?.id) {
                 LazyListState(ctrl.reportRow, ctrl.reportOffset)
             }
+    LaunchedEffect(state) {
+        if (testScroll == null) {
+            withFrameNanos {}
+            if (page == "report") focus.requestFocus()
+        }
+    }
+    val adapter = rememberScrollbarAdapter(state)
+    LaunchedEffect(adapter) {
+        if (testScroll == null) {
+            snapshotFlow { Triple(adapter.contentSize, adapter.viewportSize, adapter.scrollOffset) }
+                .collect { if (reportScroll.adapter === adapter) reportScroll.refresh() }
+        }
+    }
     DisposableEffect(state) {
+        if (testScroll == null) {
+            reportScroll.list = state
+            reportScroll.adapter = adapter
+        }
         val session = ctrl.session
         val branch = desk.current?.id
         onDispose {
+            if (reportScroll.list === state) {
+                reportScroll.list = null
+                reportScroll.adapter = null
+            }
             if (testScroll == null && session == ctrl.session && branch == desk.current?.id) {
                 ctrl.reportRow = state.firstVisibleItemIndex
                 ctrl.reportOffset = state.firstVisibleItemScrollOffset
@@ -350,7 +368,25 @@ fun Shell.report(testScroll: LazyListState? = null) {
     val objective = ctrl.goal
     val title =
         report?.d?.objective?.takeIf { it.isNotBlank() && it.length <= 70 } ?: t("reportTitle")
-    Column(Modifier.fillMaxSize()) {
+    Column(
+        Modifier.fillMaxSize()
+            .focusRequester(focus)
+            .focusable()
+            .onPointerEvent(PointerEventType.Press, PointerEventPass.Initial) {
+                focus.requestFocus()
+            }
+            .onPointerEvent(PointerEventType.Scroll, PointerEventPass.Initial) { event ->
+                // Swing may still forward consumed wheel events into the Compose scene.
+                val change = event.changes.firstOrNull() ?: return@onPointerEvent
+                if (change.scrollDelta.y == 0f) return@onPointerEvent
+                if (
+                    (event.nativeEvent as? java.awt.event.MouseWheelEvent)?.isConsumed != true &&
+                        !change.isConsumed
+                )
+                    state.dispatchRawDelta(change.scrollDelta.y * 10.dp.toPx())
+                change.consume()
+            }
+    ) {
         if (!desk.history.live) {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 18.dp),
@@ -368,9 +404,10 @@ fun Shell.report(testScroll: LazyListState? = null) {
         }
         Box(Modifier.fillMaxSize()) {
             LazyColumn(
-                Modifier.fillMaxSize().padding(horizontal = 24.dp),
+                Modifier.fillMaxSize(),
                 state = state,
-                contentPadding = PaddingValues(top = 32.dp, bottom = 56.dp),
+                contentPadding =
+                    PaddingValues(start = 24.dp, end = 24.dp, top = 32.dp, bottom = 56.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
@@ -448,10 +485,11 @@ fun Shell.report(testScroll: LazyListState? = null) {
                     ReadingWidth { stepDetails(i, steps[i], steps, visible) }
                 }
             }
-            VerticalScrollbar(
-                rememberScrollbarAdapter(state),
-                Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(vertical = 6.dp),
-            )
+            if (testScroll != null)
+                VerticalScrollbar(
+                    adapter,
+                    Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(vertical = 6.dp),
+                )
         }
     }
 }

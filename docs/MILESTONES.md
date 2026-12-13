@@ -39,3 +39,5 @@
 - v1.4.0 · Review workspace. Verify separate conversations, native replay, cross-session isolation, report wheel scrolling, hovered step questions, compact layout and local model compatibility. Keep the original sidebar width when expanding it again.
 
 - v1.4.1 · Measure actual code panel movement at all four wheel settings, including blank margins, small deltas, reverse motion, Shift handling, theme changes and preference persistence.
+
+- v1.4.2 · Check the mounted report in history after a restart, including page switches, margins, fractional input, scope changes, scroll restoration and cursor isolation.

@@ -51,3 +51,11 @@ The report uses one vertically scrolling lazy list, a fixed external header, an 
 CodeScroll binds to Listing and Decompiler on the EDT. In the pinned 12.1.2 release the FieldPanel wheel handler consumes events over content, while the IndexedScrollPane viewport receives events over unused width. The flow-arrow margin forwards to the Listing field. Both handlers share a per-field fractional pixel remainder. Changes in direction, a long pause, a different scale or a native gesture reset that remainder. Normal vertical input uses Ghidra's own scroll unit and scrollView so that layout and address gutters move together. The native setting, modified gestures and hover popups delegate to the original listener.
 
 The hierarchy observer handles recreated native panes. It does not capture global wheel events. The bridge recognizes the original listener by its JDK 21 nest host and leaves unrelated listeners intact. When updating Ghidra, recheck both handlers and rerun the measured scroll test. No system preferences or upstream sources are modified.
+
+## Report scroll ownership
+
+The report owns a Swing card. It mounts an independent Compose reader on entry and removes it on exit, so it never waits for a hidden scene to process a page change. The existing branch/session scroll position is kept on disposal. Only this visible reader has a JLayer wheel handler. It forwards unmodified vertical wheel motion directly to the mounted LazyListState on the EDT using the macOS desktop scroll unit and preserves fractional deltas. The Compose pass handles synthetic or otherwise unhandled vertical input and ignores already-consumed deltas. Horizontal table gestures, the Ghidra wheel handlers, the timeline and the assistant remain separate. Page Up/Down and Home/End are scoped to the reader.
+
+The horizontal gutters are list content padding. The report header exposes direct export and copy actions because the previous two-item popup was clipped by the 56 dp header panel.
+
+The displayed vertical scrollbar is a Swing JScrollBar adjacent to the Compose reader. A read-only list adapter supplies its measured range. Scroll feedback is suppressed while the thumb is being dragged. The key dispatcher handles paging only for a focus owner in the report layer. Report scrolling is independent of the main analysis dispatcher.

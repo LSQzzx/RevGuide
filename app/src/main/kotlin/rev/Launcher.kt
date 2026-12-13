@@ -70,6 +70,8 @@ class Launcher : GhidraLaunchable {
                     val key=ThreadKey(original.id,desk.ctrl.steps[ci].session,desk.ctrl.storedNumber(ci))
                     check(desk.store.thread(key).single().answer.contains("DEMO"))
                     println("SIDE CHAT RESTART OK")
+                    desk.history.seek(desk.ctrl.visibleIndices.last())
+                    shell.checkMountedReport()
                     desk.history.seek(0)
                     check(desk.bridge.p.dataTypeManager.getDataType("/RevGuide/DemoHeader") == null)
                     desk.select(original)
