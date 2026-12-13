@@ -581,13 +581,14 @@ class Shell(val host: Host, val home: File, val prefs: Properties) {
                         }
                     }
                     if (ctrl.sessions.isEmpty()) Text(t("noData"))
-                    val conflicts =
-                        ctrl.steps.withIndex().filter {
-                            it.value.d.op in writes && it.value.result.startsWith("Error:")
-                        }
+                    val conflicts = ctrl.writeConflicts.filter { it.session==ctrl.session }
                     if (conflicts.isNotEmpty()) Text(t("review"))
-                    conflicts.forEach { (i, s) ->
-                        item("#${i+1}  ${s.result}", color = gold) { jump(i) }
+                    conflicts.forEach { s ->
+                        Text(attemptNotice(Attempt(s)),color=gold,fontSize=13.sp)
+                        if(s.d.at.isNotBlank()) TextButton({
+                            goto("browser")
+                            desk.work { desk.bridge.focus(s.d.at) }
+                        }) { Text(s.d.at+" ↗") }
                     }
                 }
                 "settings" -> {

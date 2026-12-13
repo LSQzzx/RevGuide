@@ -58,6 +58,12 @@ fun Shell.markdown(
         if (i !in visible) continue
         appendLine("\n<a id=\"step-${i+1}\"></a>\n\n## ${i+1} · ${s.d.op} ${s.d.at}\n")
         val lesson = steps.lesson(i)!!
+        toolDetails(s, sample, zh = aiZh)?.let { tool ->
+            appendLine("**${label("toolLabel")}**  ${tool.name}\n")
+            appendLine("**${label("toolAction")}**  ${tool.action}\n")
+            if (tool.summary.isNotEmpty())
+                appendLine("**${label("toolSummary")}**  ${tool.summary}\n")
+        }
         for ((k, text) in
             listOf(
                 "aim" to s.d.objective,
@@ -123,6 +129,7 @@ fun Shell.report() {
             Column {
                 TextButton({ jump(i) }) { Text("#${i+1}  ${t(s.d.op)}  ${s.offsetAddress} ↗") }
                 if (s.d.objective.isNotBlank()) Text(s.d.objective)
+                toolCard(s, "", false)
                 if (lesson.why.isNotBlank()) Text(t("why") + " · " + lesson.why, color = quiet)
                 if (lesson.conclusion.isNotBlank()) Text(t("finding") + " · " + lesson.conclusion)
                 if (s.d.op in writes && i > 0 && !s.result.startsWith("Error:")) {

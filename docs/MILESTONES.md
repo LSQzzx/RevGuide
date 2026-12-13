@@ -31,3 +31,5 @@
 - v1.3.0 · Local model walkthrough and desktop fixture checks. Validate that the cited line maps to a branch instruction and the same step reopens in a historical Program. Check session selection, evidence links, graph layout and both themes.
 
 - v1.3.1 · Reproduced the 19-step timeline regression without a sample, and verified step 18 and the other ticks across track widths and display densities.
+
+- v1.3.2 · Check the 19-event legacy projection, continued recording, branch boundaries, bilingual tool descriptions and native tool attempts against the compiled fixture.

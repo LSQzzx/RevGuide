@@ -168,6 +168,7 @@ class History(val desk: Desk) {
         if (live) manual()
         val base = if (live) ctrl.steps.lastIndex else cursor
         val originalSnapshot = ctrl.steps[base].snapshot
+        val seq = ctrl.storedNumber(base)
         val b = desk.current!!
         val id = uid()
         require(
@@ -177,12 +178,12 @@ class History(val desk: Desk) {
             Branch(id, b.sample, b.file, name, host.restore(checked(originalSnapshot), id).pathname)
         db.transaction {
             db.add(fork)
-            db.exec("INSERT INTO ancestry VALUES(?,?,?)", id, b.id, base + 1)
+            db.exec("INSERT INTO ancestry VALUES(?,?,?)", id, b.id, seq)
             db.exec(
                 "INSERT INTO steps SELECT ?,seq,args,result,snap,session,inp,outp,cost FROM steps WHERE branch=? AND seq<=?",
                 id,
                 b.id,
-                base + 1,
+                seq,
             )
         }
         desk.select(fork)

@@ -32,3 +32,5 @@
 - v1.3.0 · Guided analysis, linked decompiler and listing highlights, session-specific navigation, historical explanations, evidence graph and function graph redesign.
 
 - v1.3.1 · Timeline interactions retain the precise thumb offset, preview the nearest step, and commit its original branch index once on release.
+
+- v1.3.2 · Keep failed, empty and unchanged reads out of playback. Reuse existing evidence links, separate conflicts from steps, and display the actual Ghidra operation, target and measured output in the assistant and reports. Clarify internal function pagination.

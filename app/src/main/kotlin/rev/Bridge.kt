@@ -192,7 +192,7 @@ class Bridge(val host: Host, private val onLocation: (String) -> Unit) {
                 q.compilerSpec.compilerSpecID,
                 "Base  " + q.imageBase,
                 "SHA-256  " + q.executableSHA256,
-                "Functions  " + q.functionManager.functionCount,
+                "Functions (including external)  " + q.functionManager.functionCount,
                 "Entries  " +
                     q.symbolTable.externalEntryPointIterator
                         .iterator()
