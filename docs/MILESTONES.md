@@ -33,3 +33,5 @@
 - v1.3.1 · Reproduced the 19-step timeline regression without a sample, and verified step 18 and the other ticks across track widths and display densities.
 
 - v1.3.2 · Check the 19-event legacy projection, continued recording, branch boundaries, bilingual tool descriptions and native tool attempts against the compiled fixture.
+
+- v1.3.3 · Exercise early completion, unsupported citations, a missing input, single-step behavior, persistence and continued native analysis in one session.

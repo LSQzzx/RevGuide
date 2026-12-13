@@ -14,7 +14,12 @@ data class Branch(
     val path: String,
 )
 
-data class Session(val id: String, val goal: String, val state: String)
+data class Session(
+    val id: String,
+    val goal: String,
+    val state: String,
+    val review: OpenCheck? = null,
+)
 
 class Store(val home: File) : AutoCloseable {
     private val db =
@@ -29,6 +34,9 @@ class Store(val home: File) : AutoCloseable {
         )
         exec(
             "CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY,branch TEXT,goal TEXT,state TEXT)"
+        )
+        exec(
+            "CREATE TABLE IF NOT EXISTS session_checks(branch TEXT,session TEXT PRIMARY KEY,kind TEXT,detail TEXT,lead TEXT,after_step INTEGER)"
         )
         exec("CREATE TABLE IF NOT EXISTS pending(branch TEXT PRIMARY KEY, detail TEXT)")
         exec("CREATE TABLE IF NOT EXISTS ancestry(branch TEXT PRIMARY KEY,parent TEXT,seq INT)")
@@ -113,11 +121,29 @@ class Store(val home: File) : AutoCloseable {
     }
 
     fun sessions(id: String) =
-        query("SELECT * FROM sessions WHERE branch=? ORDER BY rowid DESC", id) {
-            Session(it.getString("id"), it.getString("goal"), it.getString("state"))
+        query(
+            "SELECT s.*,c.kind,c.detail,c.lead,c.after_step FROM sessions s LEFT JOIN session_checks c ON s.id=c.session AND s.branch=c.branch WHERE s.branch=? ORDER BY s.rowid DESC",
+            id,
+        ) { row ->
+            val review =
+                row.getString("kind")?.let {
+                    OpenCheck(
+                        it,
+                        row.getString("detail"),
+                        row.getString("lead"),
+                        row.getInt("after_step"),
+                    )
+                }
+            Session(row.getString("id"), row.getString("goal"), row.getString("state"), review)
         }
 
-    fun session(branch: String, id: String, goal: String, state: String) =
+    fun session(
+        branch: String,
+        id: String,
+        goal: String,
+        state: String,
+        review: OpenCheck? = null,
+    ) = transaction {
         exec(
             "INSERT INTO sessions VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET goal=excluded.goal,state=excluded.state",
             id,
@@ -125,6 +151,18 @@ class Store(val home: File) : AutoCloseable {
             goal,
             state,
         )
+        if (review == null) exec("DELETE FROM session_checks WHERE session=?", id)
+        else
+            exec(
+                "INSERT OR REPLACE INTO session_checks VALUES(?,?,?,?,?,?)",
+                branch,
+                id,
+                review.kind,
+                review.detail,
+                review.next,
+                review.afterStep,
+            )
+    }
 
     fun usage(branch: String, session: String): Usage {
         val existing =

@@ -46,7 +46,8 @@ data class Lesson(val step: Step, val number: Int, val review: Decision?, val ex
 
     val next
         get() =
-            if (step.d.op == "finish") "" else review?.objective.orEmpty().ifBlank { step.d.next }
+            if (step.d.op == "finish") step.openCheck?.next.orEmpty()
+            else review?.objective.orEmpty().ifBlank { step.d.next }
 }
 
 // Model text is only used to locate a line actually present in the tool result.

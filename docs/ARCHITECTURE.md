@@ -29,3 +29,9 @@ StepLog projects the branch event stream before session filtering. A failed call
 Storage sequence numbers remain stable. The projection translates evidence, reviewOf and source in both directions. An old duplicate aliases the original evidence. Invalid references are removed. An implicit review cannot cross a gap in old history. A fork maps the chosen replay index to the original sequence before copying the branch prefix. Legacy prose and raw results stay untouched. Old write failures remain available separately from evidence. Fresh write conflicts stay in memory for the loaded branch and pause analysis.
 
 The action and output count in the assistant and report come from the bridge operation, its arguments and the returned text. Reading the cards or replaying history requires no model request.
+
+## Completion checks
+
+Control supplies a finish predicate to Agent.run before a proposed report reaches guidance, storage or the loop exit. Completion requires an explicit declaration and valid visible references to results other than reports. A pending hypothesis or a remaining question on the proposed report starts an open check. The next accepted report must cite evidence beyond that point. The guard counts failed finish proposals since the last recorded action. It pauses on a specific blocker or two unsuccessful proposals without progress. Single-action mode returns immediately. There is no total action budget.
+
+The session_checks table holds the issue, lead and branch playback boundary independently of step history. It is updated in the same SQLite transaction as the session. Legacy finish records with a pending hypothesis stay intact and are interpreted when loaded. A follow-up to a finished session keeps its identity. A new session is still available explicitly. The check validates declarations and citation scope. It cannot establish the truth or relevance of arbitrary model statements.

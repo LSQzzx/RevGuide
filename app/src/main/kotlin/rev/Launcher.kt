@@ -265,9 +265,23 @@ class Launcher : GhidraLaunchable {
                     check("Identical to #" in c.context(4096))
                     check(c.steps.size==beforeSteps+1 && desk.store.historyRows(c.branch).size==beforeRows+1)
                     println("ATTEMPTS OK")
-                    val actions = listOf("decompile", "comment", "finish").iterator()
-                    val test = Model {
+                    val chosenBefore = c.session
+                    val blocked=Decision(obj("""{"op":"finish","completion":"blocked","assessment":"部分完成","blocker":"缺少配置","next":"补充配置。"}"""))
+                    kotlinx.coroutines.runBlocking { c.run(Model { blocked }) }
+                    check(c.state=="blocked" && c.engine.paused && c.steps.size==beforeSteps+1)
+                    c.load()
+                    shell.preview("Waiting",360,870){shell.controls()}
+                    check(c.session==chosenBefore && c.review?.detail=="缺少配置")
+                    c.engine=Agent()
+                    val actions = listOf("partial","decompile", "comment", "finish").iterator()
+                    val test = Model { context ->
                         val op = actions.next()
+                        if(op=="partial") return@Model Decision(obj("""{"op":"finish","assessment":"只有函数名","hypothesis":"输入有四字节标记","state":"pending","next":"查看条件判断","evidence":[1]}"""))
+                        if(op=="decompile") {
+                            check("查看条件判断" in context && "输入有四字节标记" in context)
+                            check(c.steps.size==beforeSteps+1)
+                            check(c.review?.afterStep==beforeSteps+1)
+                        }
                         val question =
                             when (op) {
                                 "decompile" -> "函数怎样识别输入格式？"
@@ -276,12 +290,15 @@ class Launcher : GhidraLaunchable {
                             }
                         Decision(
                             obj(
-                                """{"op":"$op","address":"$address","objective":"$question","why":"调用方传入一段缓冲区。先看它在哪个条件下被拒绝，就能缩小需要解释的范围。","lookFor":"看高亮的比较语句，再对照下方跳转和返回值。","reviewOf":${c.steps.size},"quote":"0x4f4d4544","finding":"输入的前四个字节必须是 DEMO。比较失败时函数立即返回 -1。","assessment":"按小端字节序读取常量，得到 DEMO。","hypothesis":"文件格式检查","state":"supported","evidence":[${if(op=="decompile")1 else c.steps.size}],"payload":"{\"text\":\"Review\",\"scope\":\"function\"}"}"""
+                                """{"op":"$op","completion":"complete","address":"$address","objective":"$question","why":"调用方传入一段缓冲区。先看它在哪个条件下被拒绝，就能缩小需要解释的范围。","lookFor":"看高亮的比较语句，再对照下方跳转和返回值。","reviewOf":${c.steps.size},"quote":"0x4f4d4544","finding":"输入的前四个字节必须是 DEMO。比较失败时函数立即返回 -1。","assessment":"按小端字节序读取常量，得到 DEMO。","hypothesis":"文件格式检查","state":"supported","evidence":[${if(op=="decompile")1 else c.steps.size}],"payload":"{\"text\":\"Review\",\"scope\":\"function\"}"}"""
                             )
                         )
                     }
                     kotlinx.coroutines.runBlocking { c.run(test) }
                     check(c.state == "finish" && c.steps.last().snapshot.isNotEmpty())
+                    check(c.session==chosenBefore && c.review==null && c.steps.size==beforeSteps+4)
+                    check(desk.store.sessions(c.branch).single{it.id==chosenBefore}.review==null)
+                    println("COMPLETION REVIEW OK")
                     check(f.comment == "Review")
                     val codeIndex = c.steps.indexOfLast { it.d.op == "decompile" }
                     val lesson = checkNotNull(c.steps.lesson(codeIndex))

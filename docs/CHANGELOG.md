@@ -34,3 +34,5 @@
 - v1.3.1 · Timeline interactions retain the precise thumb offset, preview the nearest step, and commit its original branch index once on release.
 
 - v1.3.2 · Keep failed, empty and unchanged reads out of playback. Reuse existing evidence links, separate conflicts from steps, and display the actual Ghidra operation, target and measured output in the assistant and reports. Clarify internal function pagination.
+
+- v1.3.3 · Check completion proposals before ending analysis. Show open questions, preserve follow-up context and require fresh citations for unfinished work. Carry outstanding checks across restarts without creating empty timeline steps.

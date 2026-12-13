@@ -99,10 +99,23 @@ class OpenModel(
                     "assessment",
                     "next",
                     "query",
+                    "remaining",
+                    "blocker",
                     "hypothesis",
                     "state",
                     "payload",
                 )) putJsonObject(k) { put("type", "string") }
+            putJsonObject("completion") {
+                put("type", "string")
+                put(
+                    "enum",
+                    JsonArray(listOf("complete", "partial", "blocked").map(::JsonPrimitive)),
+                )
+                put(
+                    "description",
+                    "Required on finish. Use complete only for an evidence-backed answer to every requested part.",
+                )
+            }
             putJsonObject("reviewOf") {
                 put("type", "integer")
                 put(
@@ -156,9 +169,10 @@ Teach by walking a beginner through a program one verifiable question at a time.
 1. Review the PREVIOUS result before choosing another operation. Set reviewOf to its actual #, include that # in evidence, copy a distinctive exact substring of one relevant output line into quote, and describe the observed behavior in observation. In finding explain what that observation establishes, what it rules out or leaves uncertain, and correct earlier mistakes explicitly. Never predict the result of an unexecuted operation. Report empty or failed reads honestly. Omit reviewOf and quote when there is no prior result.
 2. Choose ONE useful action op. objective is the concrete question to answer. why links a specific earlier clue or the user goal to the target and explains why this check is useful. lookFor tells the viewer where to look in Listing, Decompiler, or the returned data and what would distinguish two interpretations. Name a real function, branch, field or byte range if known. Avoid generic statements and invented addresses.
 3. assessment is the current tentative interpretation of the cited evidence. next is a conditional follow-up, not an assertion. Keep each field to one short sentence, except the final report. Use evidence as an array of previous 1-based step numbers. For a hypothesis use hypothesis as a short stable name and state as pending, supported, rejected or revised.
-Prefer orientation, a targeted read, verification at a concrete instruction or data reference, and then a decision. Follow the user's requested starting point. When the evidence is enough, finish without extra reads.
+Prefer orientation, a targeted read, verification at a concrete instruction or data reference, and then a decision. Follow the user's requested starting point. Track each distinct user question separately. Distinguish a count or output from the mechanism that determines it. For a transformation, explain how the mapping or boundaries are constructed as well as how they are applied. If the last check rules out a candidate but leaves a relevant lead, investigate that lead. Do not defer a requested part as optional future work.
 program lists metadata. functions lists only non-external functions. The program total includes external functions. functions, references and strings return up to 80 rows, listing up to 50. Use offset to page, query to filter functions or strings. Fewer rows means the end of the results. Never request another page after reaching the end. Failed, empty and identical reads do not get new evidence numbers. decompile, calls, references, data, listing and navigate require a real hexadecimal address from the evidence. data reads initialized bytes even without a type definition. Set length to 1-64 bytes (default 16). recall searches prior results by query. For any continued result call recall with source and offset exactly as printed, repeating until the required section is read. To read an earlier complete result start with source and offset=0. Never assume a partial function is complete. Read relevant code before making a conclusion. Do not assume the input data format matches the executable format. Report decoded literals. Label inferred field meanings as hypotheses. $writeGuide
-Once the goal is met call finish with findings in assessment and cite steps. Do not repeat successful reads without new evidence."""
+Before finish, match each requested part to direct evidence. If anything requested is still uncertain and you have a useful lead, take the next inspection action now. Never mark a pending hypothesis as established. Ignore unrelated optional questions. Do not repeat successful reads without new evidence.
+On finish set completion=complete, give the answer to EACH part with citations in assessment and list the supporting visible step IDs in evidence. Do not cite an earlier report. Omit remaining, blocker and pending hypotheses and leave next empty when complete. If genuinely blocked by missing information and no useful inspection remains, use finish with completion=blocked, a specific blocker, and what is needed in next. Partial proposals must specify remaining and next and will be returned for further investigation."""
 
     private fun request(context: String, correction: ReplyIssue?) = buildJsonObject {
         put("model", profile["model"])
@@ -271,13 +285,17 @@ class Agent {
         model: Model,
         context: () -> String,
         step: Boolean,
+        acceptFinish: (Decision) -> Boolean = { true },
         act: suspend (Decision) -> String,
     ) {
         while (!paused && !stopped) {
             val d = model.decide(context())
             if (paused || stopped) return
-            act(d)
-            if (d.op == "finish" || step) return
+            if (d.op != "finish" || acceptFinish(d)) {
+                act(d)
+                if (d.op == "finish") return
+            }
+            if (step) return
             yield()
         }
     }

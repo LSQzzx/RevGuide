@@ -13,27 +13,32 @@ import org.jetbrains.skia.EncodedImageFormat
 @OptIn(ExperimentalComposeUiApi::class)
 internal fun Shell.preview(name: String, w: Int, h: Int, content: @Composable () -> Unit) {
     val folder = System.getenv("REV_GUIDE_PREVIEW")?.let(::File) ?: return
-    val scene =
-        ImageComposeScene(w, h, Density(1f), LayoutDirection.Ltr, Dispatchers.Unconfined) {
-            MaterialTheme(
-                colors =
-                    if (dark)
-                        darkColors(primary = fg, background = bg, surface = bg, onSurface = fg)
-                    else lightColors(primary = fg, background = bg, surface = bg, onSurface = fg)
-            ) {
-                Surface(Modifier.fillMaxSize(), color = bg, contentColor = fg) { content() }
+    // The live Compose panels observe the same state. Render the isolated surface
+    // between Swing frames so two scenes cannot apply layout changes concurrently.
+    Host.edt {
+        val scene =
+            ImageComposeScene(w, h, Density(1f), LayoutDirection.Ltr, Dispatchers.Unconfined) {
+                MaterialTheme(
+                    colors =
+                        if (dark)
+                            darkColors(primary = fg, background = bg, surface = bg, onSurface = fg)
+                        else
+                            lightColors(primary = fg, background = bg, surface = bg, onSurface = fg)
+                ) {
+                    Surface(Modifier.fillMaxSize(), color = bg, contentColor = fg) { content() }
+                }
             }
-        }
-    try {
-        repeat(7) { i ->
-            scene.render(i * 100000000L).use { image ->
-                if (i == 6)
-                    image.encodeToData(EncodedImageFormat.PNG)?.use {
-                        File(folder, "$name.png").writeBytes(it.bytes)
-                    }
+        try {
+            repeat(7) { i ->
+                scene.render(i * 100000000L).use { image ->
+                    if (i == 6)
+                        image.encodeToData(EncodedImageFormat.PNG)?.use {
+                            File(folder, "$name.png").writeBytes(it.bytes)
+                        }
+                }
             }
+        } finally {
+            scene.close()
         }
-    } finally {
-        scene.close()
     }
 }
