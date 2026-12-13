@@ -18,7 +18,12 @@ object ShellFocus {
         val keys = KeyboardFocusManager.getCurrentKeyboardFocusManager()
         keys.addKeyEventDispatcher { event ->
             val owner = keys.focusOwner
-            if (!inCompose(owner)) false
+            val layer =
+                owner?.let { SwingUtilities.getAncestorOfClass(javax.swing.JLayer::class.java, it) }
+                    as? javax.swing.JLayer<*>
+            val report = layer?.ui as? ReportScroll
+            if (report?.key(event) == true) true
+            else if (!inCompose(owner)) false
             else {
                 keys.redispatchEvent(owner, event)
                 true

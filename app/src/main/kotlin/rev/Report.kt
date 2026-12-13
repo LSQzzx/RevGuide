@@ -9,7 +9,6 @@ import androidx.compose.material.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.focus.*
-import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.text.*
 import androidx.compose.ui.text.font.*
@@ -19,7 +18,6 @@ import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection
 import java.io.File
 import javax.swing.*
-import kotlinx.coroutines.launch
 
 internal sealed interface ReportPart {
     data class Paragraph(val value: String, val heading: Boolean = false) : ReportPart
@@ -329,7 +327,7 @@ fun Shell.report(testScroll: LazyListState? = null) {
     val report = end?.let { steps[it] }
     val parts = remember(report) { reportParts(report?.d?.assessment.orEmpty()) }
     val trace = ids.filter { it != end }
-    val scope = rememberCoroutineScope()
+
     val focus = remember { FocusRequester() }
     val state =
         testScroll
@@ -342,12 +340,25 @@ fun Shell.report(testScroll: LazyListState? = null) {
             if (page == "report") focus.requestFocus()
         }
     }
+    val adapter = rememberScrollbarAdapter(state)
+    LaunchedEffect(adapter) {
+        if (testScroll == null) {
+            snapshotFlow { Triple(adapter.contentSize, adapter.viewportSize, adapter.scrollOffset) }
+                .collect { if (reportScroll.adapter === adapter) reportScroll.refresh() }
+        }
+    }
     DisposableEffect(state) {
-        if (testScroll == null) reportScroll.list = state
+        if (testScroll == null) {
+            reportScroll.list = state
+            reportScroll.adapter = adapter
+        }
         val session = ctrl.session
         val branch = desk.current?.id
         onDispose {
-            if (reportScroll.list === state) reportScroll.list = null
+            if (reportScroll.list === state) {
+                reportScroll.list = null
+                reportScroll.adapter = null
+            }
             if (testScroll == null && session == ctrl.session && branch == desk.current?.id) {
                 ctrl.reportRow = state.firstVisibleItemIndex
                 ctrl.reportOffset = state.firstVisibleItemScrollOffset
@@ -360,23 +371,6 @@ fun Shell.report(testScroll: LazyListState? = null) {
     Column(
         Modifier.fillMaxSize()
             .focusRequester(focus)
-            .onPreviewKeyEvent { event ->
-                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                val distance = state.layoutInfo.viewportSize.height * .9f
-                when (event.key) {
-                    Key.PageDown -> state.dispatchRawDelta(distance)
-                    Key.PageUp -> state.dispatchRawDelta(-distance)
-                    Key.MoveHome -> scope.launch { state.scrollToItem(0) }
-                    Key.MoveEnd ->
-                        scope.launch {
-                            state.scrollToItem(
-                                (state.layoutInfo.totalItemsCount - 1).coerceAtLeast(0)
-                            )
-                        }
-                    else -> return@onPreviewKeyEvent false
-                }
-                true
-            }
             .focusable()
             .onPointerEvent(PointerEventType.Press, PointerEventPass.Initial) {
                 focus.requestFocus()
@@ -491,10 +485,11 @@ fun Shell.report(testScroll: LazyListState? = null) {
                     ReadingWidth { stepDetails(i, steps[i], steps, visible) }
                 }
             }
-            VerticalScrollbar(
-                rememberScrollbarAdapter(state),
-                Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(vertical = 6.dp),
-            )
+            if (testScroll != null)
+                VerticalScrollbar(
+                    adapter,
+                    Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(vertical = 6.dp),
+                )
         }
     }
 }

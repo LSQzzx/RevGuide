@@ -1,6 +1,7 @@
 package rev
 
 import java.awt.event.InputEvent
+import java.awt.event.KeyEvent
 import java.awt.event.MouseEvent
 import java.awt.event.MouseWheelEvent
 import javax.swing.SwingUtilities
@@ -102,6 +103,56 @@ internal fun Shell.checkMountedReport() {
             scroll(-1.0)
         }
     }
+    Host.edt {
+        val bar = reportScroll.bar
+        val state = checkNotNull(reportScroll.list)
+        check(bar.isShowing && bar.isEnabled && bar.maximum > bar.visibleAmount)
+        val top = bar.locationOnScreen
+        val x = bar.width / 2
+        fun event(type: Int, y: Int) {
+            bar.dispatchEvent(
+                MouseEvent(
+                    bar,
+                    type,
+                    System.currentTimeMillis(),
+                    if (type == MouseEvent.MOUSE_RELEASED) 0 else InputEvent.BUTTON1_DOWN_MASK,
+                    x,
+                    y,
+                    top.x + x,
+                    top.y + y,
+                    1,
+                    false,
+                    if (type == MouseEvent.MOUSE_DRAGGED) MouseEvent.NOBUTTON
+                    else MouseEvent.BUTTON1,
+                )
+            )
+        }
+        val start = bar.height / 10
+        event(MouseEvent.MOUSE_PRESSED, start)
+        event(MouseEvent.MOUSE_DRAGGED, start + bar.height / 3)
+        event(MouseEvent.MOUSE_RELEASED, start + bar.height / 3)
+        check(state.canScrollBackward) { "Report thumb did not move the list" }
+        fun key(code: Int) {
+            check(
+                reportScroll.key(
+                    KeyEvent(
+                        bar,
+                        KeyEvent.KEY_PRESSED,
+                        System.currentTimeMillis(),
+                        0,
+                        code,
+                        KeyEvent.CHAR_UNDEFINED,
+                    )
+                )
+            )
+        }
+        key(KeyEvent.VK_PAGE_UP)
+        check(!state.canScrollBackward) { "Page Up did not reach report start" }
+        key(KeyEvent.VK_PAGE_DOWN)
+        check(state.canScrollBackward)
+        key(KeyEvent.VK_HOME)
+    }
+    println("REPORT DRAG AND KEYS OK")
     check(desk.history.index == current && location == address)
     show("browser")
     println("MOUNTED REPORT WHEEL OK")

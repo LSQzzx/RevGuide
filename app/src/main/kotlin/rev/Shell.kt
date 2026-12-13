@@ -176,7 +176,13 @@ class Shell(val host: Host, val home: File, val prefs: Properties) {
         page = id
         if (id == "report") {
             val reader = compose { report() }
-            reportCard.add(JLayer<JComponent>(reader, reportScroll), BorderLayout.CENTER)
+            val surface =
+                JPanel(BorderLayout()).apply {
+                    add(reader)
+                    add(reportScroll.bar, BorderLayout.EAST)
+                }
+            reportCard.add(JLayer<JComponent>(surface, reportScroll), BorderLayout.CENTER)
+            SwingUtilities.invokeLater { if (reader.isShowing) reader.requestFocusInWindow() }
             reportCard.revalidate()
         }
         val card =

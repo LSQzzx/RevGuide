@@ -1,12 +1,16 @@
 package rev
 
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.v2.ScrollbarAdapter
 import java.awt.AWTEvent
+import java.awt.event.KeyEvent
 import java.awt.event.MouseWheelEvent
 import javax.swing.JComponent
 import javax.swing.JLayer
+import javax.swing.JScrollBar
 import javax.swing.SwingUtilities
 import javax.swing.plaf.LayerUI
+import kotlin.math.roundToInt
 
 /**
  * Only watches events routed to the visible report card. In particular, no handling is installed on
@@ -14,6 +18,54 @@ import javax.swing.plaf.LayerUI
  */
 internal class ReportScroll : LayerUI<JComponent>() {
     var list: LazyListState? = null
+    private var syncing = false
+    private var previous = 0
+    val bar =
+        JScrollBar(JScrollBar.VERTICAL).apply {
+            addAdjustmentListener { e ->
+                val state = list ?: return@addAdjustmentListener
+                if (syncing) return@addAdjustmentListener
+                val delta = e.value - previous
+                previous = e.value
+                if (delta != 0) state.dispatchRawDelta(delta.toFloat())
+                if (!e.valueIsAdjusting) refresh()
+            }
+        }
+    var adapter: ScrollbarAdapter? = null
+
+    fun refresh() {
+        val a = adapter ?: return
+        if (bar.valueIsAdjusting) return
+        val extent = a.viewportSize.roundToInt().coerceAtLeast(1)
+        val max = a.contentSize.roundToInt().coerceAtLeast(extent)
+        val pos = a.scrollOffset.roundToInt().coerceIn(0, max - extent)
+        syncing = true
+        try {
+            bar.setValues(pos, extent, 0, max)
+            bar.isEnabled = max > extent
+            bar.unitIncrement = 20
+            bar.blockIncrement = extent * 9 / 10
+            previous = pos
+        } finally {
+            syncing = false
+        }
+    }
+
+    fun key(event: KeyEvent): Boolean {
+        val state = list ?: return false
+        if (event.id != KeyEvent.KEY_PRESSED || event.modifiersEx != 0 || !bar.isShowing)
+            return false
+        val page = state.layoutInfo.viewportSize.height * .9f
+        when (event.keyCode) {
+            KeyEvent.VK_PAGE_DOWN -> state.dispatchRawDelta(page)
+            KeyEvent.VK_PAGE_UP -> state.dispatchRawDelta(-page)
+            KeyEvent.VK_HOME -> state.requestScrollToItem(0)
+            KeyEvent.VK_END ->
+                state.requestScrollToItem((state.layoutInfo.totalItemsCount - 1).coerceAtLeast(0))
+            else -> return false
+        }
+        return true
+    }
 
     override fun installUI(c: JComponent) {
         super.installUI(c)
