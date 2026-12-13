@@ -66,6 +66,8 @@ class Shell(val host: Host, val home: File, val prefs: Properties) {
     val desk = Desk(this)
     val cards = JPanel(CardLayout())
     val frame = host.frame
+    internal var wheelStep by mutableStateOf(WheelStep.saved(prefs.getProperty("wheel.step")))
+    internal val codeScroll = CodeScroll(host) { wheelStep }
 
     fun t(id: String) = labels[id]?.get(if (zh) 2 else 1) ?: id
 
@@ -85,6 +87,7 @@ class Shell(val host: Host, val home: File, val prefs: Properties) {
     fun save() {
         prefs["lang"] = if (zh) "zh" else "en"
         prefs["agent"] = if (aiZh) "zh" else "en"
+        prefs["wheel.step"] = wheelStep.name
         prefs["theme"] = if (dark) "dark" else "light"
         val temp = File.createTempFile("prefs", ".tmp", home)
         temp.outputStream().use { prefs.store(it, null) }
@@ -390,6 +393,7 @@ class Shell(val host: Host, val home: File, val prefs: Properties) {
                     else super.getDefaultComponent(container)
             }
         host.show()
+        codeScroll.start()
         SwingUtilities.invokeLater {
             frame.validate()
             if (page == "home") view.requestFocusInWindow()
@@ -546,6 +550,45 @@ class Shell(val host: Host, val home: File, val prefs: Properties) {
                         }
                     }
                 }
+            }
+            Divider(color = line)
+            Column(
+                Modifier.fillMaxWidth().padding(15.dp),
+                verticalArrangement = Arrangement.spacedBy(9.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Glyph("browser", 17, quiet)
+                    Text(t("wheelSpeed"), fontWeight = FontWeight.Medium)
+                }
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState())
+                        .background(panel, RoundedCornerShape(9.dp))
+                        .padding(3.dp)
+                ) {
+                    WheelStep.entries.forEach { speed ->
+                        val active = wheelStep == speed
+                        Text(
+                            t(speed.label),
+                            hit(
+                                    Modifier.background(
+                                        if (active) bg else Color.Transparent,
+                                        RoundedCornerShape(7.dp),
+                                    ),
+                                    radius = 7,
+                                ) {
+                                    wheelStep = speed
+                                    save()
+                                }
+                                .padding(13.dp, 6.dp),
+                            fontSize = 13.sp,
+                            color = if (active) fg else quiet,
+                        )
+                    }
+                }
+                Text(t("wheelHint"), fontSize = 12.sp, lineHeight = 18.sp, color = quiet)
             }
         }
         Spacer(Modifier.height(4.dp))

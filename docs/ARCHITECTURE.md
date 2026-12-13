@@ -45,3 +45,9 @@ SQLite questions are keyed by branch, session and the original stored step seque
 The timeline uses the same pixel mapping for drawing, hover, drag and release. Hover does not set the history preview. A question pins the hovered step rather than navigating to it. Only release or explicit navigation requests a database restore. Dense timelines widen the track within the layout coordinate range. The timeline command row hosts the question tooltip so it can be clicked without crossing a Swing panel boundary.
 
 The report uses one vertically scrolling lazy list, a fixed external header, an explicit scrollbar and separate full-session and historical views. The Markdown renderer accepts headings, code fences, simple pipe tables, bold and inline code. It renders text only and never executes embedded markup.
+
+## Code view scrolling
+
+CodeScroll binds to Listing and Decompiler on the EDT. In the pinned 12.1.2 release the FieldPanel wheel handler consumes events over content, while the IndexedScrollPane viewport receives events over unused width. The flow-arrow margin forwards to the Listing field. Both handlers share a per-field fractional pixel remainder. Changes in direction, a long pause, a different scale or a native gesture reset that remainder. Normal vertical input uses Ghidra's own scroll unit and scrollView so that layout and address gutters move together. The native setting, modified gestures and hover popups delegate to the original listener.
+
+The hierarchy observer handles recreated native panes. It does not capture global wheel events. The bridge recognizes the original listener by its JDK 21 nest host and leaves unrelated listeners intact. When updating Ghidra, recheck both handlers and rerun the measured scroll test. No system preferences or upstream sources are modified.

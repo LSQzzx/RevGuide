@@ -58,6 +58,8 @@ class Launcher : GhidraLaunchable {
                 if (args.getOrNull(1) == "--resume") {
                     val desk = shell.desk
                     check(shell.dark && generic.theme.ThemeManager.getInstance().isDarkTheme)
+                    check(shell.wheelStep == WheelStep.HALF)
+                    println("WHEEL RESTART OK")
                     println("THEME RESTART OK")
                     val original = desk.branches.single { it.id == shell.prefs["current"] }
                     desk.select(original)
@@ -436,6 +438,7 @@ class Launcher : GhidraLaunchable {
                     }
                 Host.edt {
                     shell.checkNativeTheme(false)
+                    shell.checkCodeScroll()
                     shell.changeTheme(true)
                 }
                 Thread.sleep(450)
@@ -451,6 +454,7 @@ class Launcher : GhidraLaunchable {
                             )
                     )
                     shell.checkNativeTheme(true)
+                    shell.checkCodeScroll()
                     shell.goto("settings")
                     shell.changeTheme(false)
                     shell.goto("browser")
@@ -519,7 +523,10 @@ class Launcher : GhidraLaunchable {
                 for (id in listOf("graph", "report", "settings", "sessions", "browser")) {
                     Host.edt { shell.goto(id) }
                     Thread.sleep(300)
-                    if (id == "settings") capture("Settings")
+                    if (id == "settings") {
+                        capture("Settings")
+                        shell.preview("WheelPreference", 760, 405) { shell.content() }
+                    }
                 }
                 val originalSize = host.frame.size
                 Host.edt {
@@ -587,7 +594,9 @@ class Launcher : GhidraLaunchable {
                 Host.edt { Brand.verify(host.frame) }
                 println("SMOKE OK")
                 Host.edt {
+                    shell.wheelStep = WheelStep.HALF
                     shell.changeTheme(true)
+                    shell.codeScroll.close()
                     host.shutdown()
                 }
                 desk.store.close()
