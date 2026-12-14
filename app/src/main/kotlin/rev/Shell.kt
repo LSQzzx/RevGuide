@@ -439,7 +439,7 @@ class Shell(val host: Host, val home: File, val prefs: Properties) {
         codeScroll.start()
         SwingUtilities.invokeLater {
             frame.validate()
-            pair.rememberLayout()
+            pair.start()
             if (page == "home") view.requestFocusInWindow()
             mounted = true
             arrange()

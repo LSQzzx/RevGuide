@@ -24,7 +24,7 @@ internal class ViewPair(private val ui: Shell) {
             SwingUtilities.isDescendingFrom(event.component, ui.arrows.surface)) endRestore()
     }
 
-    internal fun endRestore() {
+    private fun endRestore() {
         restoring?.stop() ?: return
         restoring = null
         Toolkit.getDefaultToolkit().removeAWTEventListener(userSelection)
@@ -58,18 +58,44 @@ internal class ViewPair(private val ui: Shell) {
     private fun providers(root: Element) =
         root.getDescendants(ElementFilter("COMPONENT_INFO")).iterator().asSequence().toList()
 
+    // SplitPanel.layoutContainer changes DIVIDER_LOCATION itself to enforce minimum
+    // sizes. Only a drag on its native divider signals an explicit manual resize.
+    private val dividerDrag = AWTEventListener { event ->
+        if (event is MouseEvent && event.id == MouseEvent.MOUSE_DRAGGED && automatic &&
+            event.component.javaClass.name == "docking.SplitPanel\$Divider" &&
+            SwingUtilities.isDescendingFrom(event.component, ui.arrows.surface)) yieldLayout()
+    }
+
+    fun start() {
+        Toolkit.getDefaultToolkit().addAWTEventListener(dividerDrag, AWTEvent.MOUSE_MOTION_EVENT_MASK)
+        rememberLayout()
+    }
+
+    fun close() {
+        endRestore()
+        Toolkit.getDefaultToolkit().removeAWTEventListener(dividerDrag)
+    }
+
+    private fun yieldLayout() {
+        endRestore()
+        automatic = false
+        opened = null
+        original = null
+        arranged = emptyList()
+    }
+
     // Component titles, focus, window position and panel sizes are transient.
     private fun signature(root: Element) =
         root.getDescendants(ElementFilter()).iterator().asSequence().mapNotNull {
             when (it.name) {
                 "COMPONENT_INFO" -> it.getAttributeValue("NAME") + "/" + it.getAttributeValue("ACTIVE")
                 "COMPONENT_NODE" -> "tabs"
-                "SPLIT_NODE" -> it.getAttributeValue("ORIENTATION") + it.getAttributeValue("DIVIDER_LOCATION")
+                "SPLIT_NODE" -> "split/" + it.getAttributeValue("ORIENTATION")
                 else -> null
             }
         }.toList()
 
-    fun rememberLayout() {
+    private fun rememberLayout() {
         check(SwingUtilities.isEventDispatchThread())
         expected = signature(manager.saveWindowingDataToXml())
     }
@@ -103,11 +129,8 @@ internal class ViewPair(private val ui: Shell) {
         }
         var current = manager.saveWindowingDataToXml()
         if (expected != null && signature(current) != expected) {
-            // A user moved the native splitter or rearranged the docks. Leave them alone.
-            automatic = false
-            opened = null
-            original = null
-            arranged = emptyList()
+            // A provider was moved, opened or closed outside the automatic layout.
+            yieldLayout()
             return
         }
         val temporary = opened

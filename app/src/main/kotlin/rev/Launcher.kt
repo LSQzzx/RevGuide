@@ -35,6 +35,8 @@ class Launcher : GhidraLaunchable {
                 host.onClose = Runnable { shell.desk.shutdown() }
                 ShellFocus.allowPanels(host)
                 shell.mount()
+                if (args.firstOrNull() == "--smoke" && System.getenv("REV_NARROW") == "1")
+                    host.frame.setSize(1024, 740)
                 Brand.bind(host.frame)
             }
             if (args.firstOrNull() == "--smoke") {
@@ -616,6 +618,7 @@ class Launcher : GhidraLaunchable {
                 Host.edt {
                     shell.wheelStep = WheelStep.HALF
                     shell.changeTheme(true)
+                    shell.pair.close()
                     shell.codeScroll.close()
                     host.shutdown()
                 }
