@@ -299,3 +299,5 @@ wheelHalf|½ line|½ 行
 wheelLine|1 line|1 行
 wheelNative|Native (3 lines)|原生（3 行）
 wheelHint|Applies immediately to Listing and Decompiler. Trackpad motion scales proportionally. Shift-scroll stays horizontal.|仅对汇编和反编译区生效。触控板按比例滚动，按住 Shift 仍可横向滚动。
+showArrows|Show evidence arrows|显示证据连线
+hideArrows|Hide evidence arrows|隐藏证据连线

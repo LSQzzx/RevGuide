@@ -53,7 +53,7 @@ private fun Shell.graphColors() =
             Color(0xff657284),
         )
 
-private fun Shell.tint(kind: String) =
+internal fun Shell.tint(kind: String) =
     when (kind) {
         "function",
         "hyp",

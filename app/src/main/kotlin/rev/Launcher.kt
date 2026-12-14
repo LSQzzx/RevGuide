@@ -70,6 +70,8 @@ class Launcher : GhidraLaunchable {
                     val key=ThreadKey(original.id,desk.ctrl.steps[ci].session,desk.ctrl.storedNumber(ci))
                     check(desk.store.thread(key).single().answer.contains("DEMO"))
                     println("SIDE CHAT RESTART OK")
+                    check(desk.ctrl.steps.lesson(ci)?.evidencePoints()?.size == 3)
+                    println("POINTS RESTART OK")
                     desk.history.seek(desk.ctrl.visibleIndices.last())
                     shell.checkMountedReport()
                     desk.history.seek(0)
@@ -84,6 +86,7 @@ class Launcher : GhidraLaunchable {
                 fun capture(page: String) {
                     val folder = System.getenv("REV_SHOT")?.let { File(it).parentFile } ?: return
                     Thread.sleep(750)
+                    if (!Host.edt { host.frame.isActive }) return
                     val image = java.awt.Robot().createScreenCapture(host.frame.bounds)
                     javax.imageio.ImageIO.write(image, "png", File(folder, "$page.png"))
                 }
@@ -298,7 +301,7 @@ class Launcher : GhidraLaunchable {
                             }
                         Decision(
                             obj(
-                                """{"op":"$op","completion":"complete","address":"$address","objective":"$question","why":"调用方传入一段缓冲区。先看它在哪个条件下被拒绝，就能缩小需要解释的范围。","lookFor":"看高亮的比较语句，再对照下方跳转和返回值。","reviewOf":${c.steps.size},"quote":"0x4f4d4544","finding":"输入的前四个字节必须是 DEMO。比较失败时函数立即返回 -1。","assessment":"按小端字节序读取常量，得到 DEMO。","hypothesis":"文件格式检查","state":"supported","evidence":[${if(op=="decompile")1 else c.steps.size}],"payload":"{\"text\":\"Review\",\"scope\":\"function\"}"}"""
+                                """{"op":"$op","completion":"complete","address":"$address","objective":"$question","why":"调用方传入一段缓冲区。先看它在哪个条件下被拒绝，就能缩小需要解释的范围。","lookFor":"看高亮的比较语句，再对照下方跳转和返回值。","reviewOf":${c.steps.size},"quote":"0x4f4d4544","points":[{"quote":"0x4f4d4544","note":"按小端序比较文件头的四个字节。"},{"quote":"return -1;","note":"标记不匹配，立即返回错误。"},{"quote":"return 0;","note":"版本或标志不满足时返回零。"}],"finding":"输入的前四个字节必须是 DEMO。比较失败时函数立即返回 -1。","assessment":"按小端字节序读取常量，得到 DEMO。","hypothesis":"文件格式检查","state":"supported","evidence":[${if(op=="decompile")1 else c.steps.size}],"payload":"{\"text\":\"Review\",\"scope\":\"function\"}"}"""
                             )
                         )
                     }
@@ -334,6 +337,7 @@ class Launcher : GhidraLaunchable {
                         shell.goto("browser")
                     }
                     println("SESSION & GRAPH OK")
+                    shell.checkEvidenceArrows(::capture)
                     shell.checkReview(codeIndex)
                     shell.preview("Walkthrough", 360, 870) { shell.controls() }
                     shell.preview("Navigation", 240, 870) { shell.navigation() }
@@ -476,6 +480,7 @@ class Launcher : GhidraLaunchable {
                         val replay=checkNotNull(desk.guide.frame)
                         check(replay.lesson.number==prior+1 && replay.target==shell.location)
                         check(replay.lesson.excerpt.contains("0x4f4d4544"))
+                        if (System.getenv("REV_PIPELINE") != null) check(replay.points.size == 3)
                         println("GUIDED REPLAY OK")
                     }
                     h.seek(0)

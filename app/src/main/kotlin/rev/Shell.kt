@@ -66,6 +66,8 @@ class Shell(val host: Host, val home: File, val prefs: Properties) {
     val desk = Desk(this)
     val cards = JPanel(CardLayout())
     internal val reportScroll = ReportScroll()
+    internal val arrows = EvidenceOverlay(this)
+    internal var showArrows by mutableStateOf(prefs["guide.arrows"] != "false")
     private val reportCard = JPanel(BorderLayout())
     val frame = host.frame
     internal var wheelStep by mutableStateOf(WheelStep.saved(prefs.getProperty("wheel.step")))
@@ -371,7 +373,9 @@ class Shell(val host: Host, val home: File, val prefs: Properties) {
                 add(cards)
             }
         bottom = split("bottom", stage, compose { timeline() }, true)
-        right = split("right", bottom, compose { controls() })
+        right = split("right", bottom, compose {
+            CompositionLocalProvider(LocalArrows provides arrows) { controls() }
+        })
         left = split("left", compose { navigation() }, right)
         bottom.minimumSize = Dimension(370, 0)
         right.minimumSize = Dimension(645, 0)
@@ -420,6 +424,7 @@ class Shell(val host: Host, val home: File, val prefs: Properties) {
             }
         host.show()
         codeScroll.start()
+        arrows.install()
         SwingUtilities.invokeLater {
             frame.validate()
             if (page == "home") view.requestFocusInWindow()
