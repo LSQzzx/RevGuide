@@ -55,3 +55,5 @@
 - v1.6.0 · Resolve verified sources across steps, compare at most two native views, preview inline references and switch secondary tabs without advancing history.
 
 - v1.6.1 · Verify that timeline titles disappear when crossing gaps or entering the title area. Keep the entire track usable for clicks and scrubbing.
+
+- v1.7.0 · Measure sidebar motion and native layout events on a compiled fixture. Exercise rapid reversals, evidence paths, two-view focus, report ranges and switching between live and historical programs.

@@ -19,7 +19,6 @@ class Control(val desk: Desk) {
     var goal by mutableStateOf("")
     var reportRow = 0
     var reportOffset = 0
-    var fullReport by mutableStateOf(false)
     var guideScroll = 0
     var guideIndex = -1
     var input by mutableStateOf("")
@@ -112,7 +111,6 @@ class Control(val desk: Desk) {
 
     fun resume(s: Session) {
         desk.chat.reset()
-        fullReport = false
         reportRow = 0
         reportOffset = 0
         guideIndex = -1
@@ -168,7 +166,6 @@ class Control(val desk: Desk) {
 
     fun reset() {
         desk.chat.reset()
-        fullReport = false
         reportRow = 0
         reportOffset = 0
         guideIndex = -1

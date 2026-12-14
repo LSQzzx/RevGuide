@@ -14,7 +14,10 @@ internal fun Shell.checkViewPair(capture: (String) -> Unit) {
                 val native = arrows.surface
                 val image = BufferedImage(native.width, native.height, BufferedImage.TYPE_INT_RGB)
                 val g = image.createGraphics()
-                try { native.printAll(g) } finally { g.dispose() }
+                try {
+                    native.printAll(g)
+                    arrows.paintRoutes(g, native)
+                } finally { g.dispose() }
                 ImageIO.write(image, "png", File(folder, "$name-native.png"))
             }
             preview("$name-assistant", 366, 890) {
@@ -68,7 +71,7 @@ internal fun Shell.checkViewPair(capture: (String) -> Unit) {
         while (true) {
             val ready = Host.edt {
                 arrows.updateRoutes()
-                shown().toSet() == expected.toSet() &&
+                !pair.settling && shown().toSet() == expected.toSet() &&
                     arrows.routes.count { it.tabCount == 1 } == 1 &&
                     arrows.routes.count { it.tabCount == 0 && it.box != null } == 2
             }
@@ -91,7 +94,7 @@ internal fun Shell.checkViewPair(capture: (String) -> Unit) {
             val point = view.points.first { it.view == asm }
             arrows.showPreview(point)
             check(arrows.preview?.point?.line == listing.lines()[2])
-            check(shown().toSet() == setOf(code, text))
+            check(shown().toSet() == setOf(code, text)) { "Unexpected selected tabs after preview: ${shown()}" }
         }
         snapshot("PairPreview")
         clickFirstPhrase("对应指令", view)

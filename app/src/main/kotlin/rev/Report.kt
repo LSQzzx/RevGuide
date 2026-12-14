@@ -17,10 +17,16 @@ import java.awt.datatransfer.StringSelection
 import java.io.File
 import javax.swing.*
 
-private fun Shell.reportIds(): List<Int> {
+internal fun reportRange(visible: List<Int>, cursor: Int, completed: Boolean): List<Int> {
+    if (completed || visible.isEmpty() || visible.last() <= cursor) return visible
+    val index = visible.binarySearch(cursor)
+    return visible.subList(0, if (index >= 0) index + 1 else index.inv())
+}
+
+internal fun Shell.reportIds(): List<Int> {
     val ctrl = desk.ctrl
-    return if (desk.history.live || ctrl.fullReport) ctrl.visibleIndices
-    else ctrl.visibleIndices.takeWhile { it <= desk.history.index }
+    val completed = ctrl.state == "finish" && ctrl.review == null && !ctrl.running
+    return reportRange(ctrl.visibleIndices, desk.history.index, completed)
 }
 
 @Composable
@@ -130,8 +136,10 @@ private fun Shell.stepDetails(i: Int, s: Step, steps: List<Step>, visible: Set<I
 @Composable
 fun Shell.report(testScroll: LazyListState? = null) {
     val ctrl = desk.ctrl
-    val steps = ctrl.steps.toList()
     val ids = reportIds()
+    // Exclude later reviews as well as later rows when rendering an unfinished step.
+    val all = ctrl.steps.toList()
+    val steps = all.subList(0, minOf(all.size, (ids.lastOrNull() ?: -1) + 1))
     val visible = remember(ids) { ids.toSet() }
     val end =
         ids.lastOrNull {
@@ -142,7 +150,7 @@ fun Shell.report(testScroll: LazyListState? = null) {
     val report = end?.let { steps[it] }
     val links = report?.refs.orEmpty().filter { it - 1 in visible && it - 1 != end }.toSet()
     val parts = rememberAnswer(report?.d?.assessment.orEmpty(), links, includeMissing = links)
-    val trace = ids.filter { it != end }
+    val trace = remember(ids, end) { if (end == null) ids else ids.filter { it != end } }
 
     val focus = remember { FocusRequester() }
     val state =
@@ -203,21 +211,6 @@ fun Shell.report(testScroll: LazyListState? = null) {
                 change.consume()
             }
     ) {
-        if (!desk.history.live) {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 18.dp),
-                horizontalArrangement = Arrangement.Center,
-            ) {
-                for (full in listOf(false, true)) {
-                    Text(
-                        t(if (full) "reportAll" else "reportThrough"),
-                        hit(active = ctrl.fullReport) { ctrl.fullReport = full }
-                            .padding(11.dp, 7.dp),
-                        fontSize = 13.sp,
-                    )
-                }
-            }
-        }
         Box(Modifier.fillMaxSize()) {
             LazyColumn(
                 Modifier.fillMaxSize(),
@@ -243,7 +236,7 @@ fun Shell.report(testScroll: LazyListState? = null) {
                             horizontalArrangement = Arrangement.spacedBy(9.dp),
                         ) {
                             val completed =
-                                report != null && report.openCheck == null && ctrl.state == "finish"
+                                report != null && report.openCheck == null && ctrl.state == "finish" && !ctrl.running
                             Glyph(
                                 if (completed) "check" else "timeline",
                                 16,

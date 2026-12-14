@@ -43,6 +43,7 @@ class Shell(val host: Host, val home: File, val prefs: Properties) {
 
     fun changeTheme(night: Boolean) {
         check(SwingUtilities.isEventDispatchThread())
+        motion.cancel()
         // A look-and-feel switch installs new Swing UIs, including on our custom splitters.
         // Avoid persisting their transient sizes while the native component tree is updated.
         layingOut = true
@@ -117,50 +118,38 @@ class Shell(val host: Host, val home: File, val prefs: Properties) {
     var attached by mutableStateOf<File?>(null)
     var dragging by mutableStateOf(false)
 
-    private var sideTimer: javax.swing.Timer? = null
-    private var sideWidth: Int? = null
+    // Split widths change independently of evidence. Keep the index across rail transitions.
+    internal val navigationHypotheses by derivedStateOf {
+        val steps = desk.ctrl.steps.toList()
+        val end = (desk.history.index + 1).coerceIn(0, steps.size)
+        steps.subList(0, end).hypotheses(desk.ctrl.visibleIndices.toSet())
+    }
+    internal val motion = WorkspaceMotion(this)
 
-    private fun animateSidebar() {
-        sideTimer?.stop()
-        val from = left.dividerLocation.coerceAtLeast(0)
-        val target =
-            if (sideOpen)
-                (prefs.getProperty("size.left")?.toIntOrNull() ?: 246).coerceIn(
-                    185,
-                    maxOf(185, left.width / 3),
-                )
-            else 78
-        val start = System.nanoTime()
-        sideTimer =
-            javax.swing
-                .Timer(15) { e ->
-                    val t = ((System.nanoTime() - start) / 210_000_000.0).coerceIn(0.0, 1.0)
-                    val remain = 1.0 - t
-                    sideWidth =
-                        if (t < 1) (target + (from - target) * remain * remain * remain).toInt()
-                        else null
-                    if (t >= 1) (e.source as javax.swing.Timer).stop()
-                    arrange()
-                }
-                .apply {
-                    initialDelay = 0
-                    start()
-                }
+    // Finish the Compose pointer dispatch before changing the component hierarchy.
+    fun toggleFromButton(id: String) {
+        SwingUtilities.invokeLater { if (!desk.closing) toggle(id) }
     }
 
     fun toggle(id: String) {
-        when (id) {
-            "left" -> sideOpen = !sideOpen
-            "right" -> agentOpen = !agentOpen
-            "bottom" -> timeOpen = !timeOpen
-        }
-        prefs["show.$id"] =
+        fun change() {
             when (id) {
+                "left" -> sideOpen = !sideOpen
+                "right" -> agentOpen = !agentOpen
+                "bottom" -> timeOpen = !timeOpen
+            }
+            prefs["show.$id"] = when (id) {
                 "left" -> sideOpen
                 "right" -> agentOpen
                 else -> timeOpen
             }.toString()
-        if (id == "left" && mounted) animateSidebar() else arrange()
+            arrange()
+        }
+        if (mounted && id != "bottom") motion.transition(id == "left", ::change)
+        else {
+            motion.cancel()
+            change()
+        }
     }
 
     fun showAgent() {
@@ -168,6 +157,7 @@ class Shell(val host: Host, val home: File, val prefs: Properties) {
     }
 
     fun goto(id: String) {
+        motion.cancel()
         if (id == "settings" || id == "home") desk.history.replay = false
         if (id == "settings" && page != "settings") previous = page
         // Hidden Swing cards do not necessarily advance the Compose frame clock.
@@ -300,7 +290,7 @@ class Shell(val host: Host, val home: File, val prefs: Properties) {
                 resizeWeight = if (id == "left") 0.0 else 1.0
                 minimumSize = Dimension(0, 0)
                 addPropertyChangeListener(JSplitPane.DIVIDER_LOCATION_PROPERTY) {
-                    if (mounted && !layingOut && dividerSize > 0 && sideWidth == null) {
+                    if (mounted && !layingOut && dividerSize > 0) {
                         val px =
                             if (id == "left") dividerLocation
                             else (if (vertical) height else width) - dividerLocation - dividerSize
@@ -344,11 +334,11 @@ class Shell(val host: Host, val home: File, val prefs: Properties) {
                 split.doLayout()
                 split.validate()
             }
-            if (sideWidth != null || !sideOpen) {
+            if (!sideOpen) {
                 left.leftComponent.isVisible = true
                 left.leftComponent.minimumSize = Dimension(0, 0)
                 left.dividerSize = 0
-                left.dividerLocation = sideWidth ?: 78
+                left.dividerLocation = 78
                 left.doLayout()
             } else place(left, left.leftComponent, true, 246, 185, left.width / 3)
             place(right, right.rightComponent, analyzing && agentOpen, 366, 265, right.width - 430)
@@ -387,7 +377,6 @@ class Shell(val host: Host, val home: File, val prefs: Properties) {
             CompositionLocalProvider(LocalArrows provides arrows) {
                 Box(Modifier.fillMaxSize()) {
                     controls()
-                    arrows.leaders(Modifier.matchParentSize())
                     evidencePreview()
                 }
             }
@@ -395,7 +384,7 @@ class Shell(val host: Host, val home: File, val prefs: Properties) {
         left = split("left", compose { navigation() }, right)
         bottom.minimumSize = Dimension(370, 0)
         right.minimumSize = Dimension(645, 0)
-        host.browser.add(left)
+        host.browser.add(motion.wrap(left))
         fun shortcut(key: String, block: () -> Unit) {
             frame.rootPane.registerKeyboardAction(
                 { block() },

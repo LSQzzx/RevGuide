@@ -45,3 +45,9 @@ git push origin v1.4.5
 Use the next unused version and push a single release tag. The workflow runs on a macOS 15 ARM64 runner, installs JDK 21, verifies the Ghidra archive, builds native helpers and fixtures, runs tests, builds the app and checks the mounted disk image. Only then does GitHub CLI publish the DMG and SHA-256 file using the job token. No developer token or model key is required. The installer uses an ad-hoc signature and has no Apple notarization.
 
 For local packaging, scripts/version reads the latest reachable stable tag. Set `REV_TAG=v1.4.5` for a candidate or a source archive without Git metadata. Set `REV_APP_DIR` to a separate output directory if the standard app is running. Keep both variables consistent through package, dmg and verify-image. Run the checksum command in the same directory as the downloaded files. For a transient runner failure, rerun the failed job on the same commit. For a code fix, use a new patch tag. Inspect draft releases before retrying an interrupted upload.
+
+## Motion checks
+
+Run `REV_MOTION=1 scripts/check` on an idle Mac with a visible desktop. To capture intermediate and settled frames, create a directory under build and pass its absolute path in `REV_GUIDE_PREVIEW`. The run uses an isolated workspace and a compiled fixture. Leave the window size and display scale unchanged across measurements.
+
+MotionCheck warms up two toggles, then times six more at 450 ms intervals. It records distinct painted divider positions, native resize events, intervals between changed positions including the first movement and total EDT CPU time. It interrupts both drawers and checks their settled widths. These are application measurements, not display refresh or GPU presentation times. The separate range benchmark compares prefix copying with binary search over identical sorted indices and cursors. It excludes report layout, export and model calls.

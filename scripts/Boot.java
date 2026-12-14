@@ -16,6 +16,8 @@ public class Boot {
             dir.mkdirs();
             System.setProperty("application."+key+"dir",dir.getAbsolutePath());
         }
+        // Swing and Compose must publish the same frame during native split transitions.
+        System.setProperty("compose.swing.render.on.graphics", "true");
         var layout = GhidraLauncher.initializeGhidraEnvironment();
         var loader = (GhidraClassLoader)ClassLoader.getSystemClassLoader();
         for (var jar : new File(base,"lib").listFiles()) {

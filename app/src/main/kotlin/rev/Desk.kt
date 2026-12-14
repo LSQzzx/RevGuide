@@ -129,6 +129,8 @@ class Desk(val ui: Shell) {
                 }
                 Host.edt {
                     ui.save()
+                    ui.pair.endRestore()
+                    ui.motion.close()
                     ui.arrows.close()
                     ui.codeScroll.close()
                     host.shutdown()
