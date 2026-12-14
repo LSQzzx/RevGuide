@@ -31,12 +31,13 @@ internal fun StepSlider(
     if (visible.isEmpty()) return
     val active = enabled && visible.size > 1
     var pointed by remember(visible) { mutableIntStateOf(-1) }
+    LaunchedEffect(viewportOffset, viewportWidth) { pointed = -1 }
     var held by remember(visible, active) { mutableStateOf(false) }
     val onPreview by rememberUpdatedState(preview)
     val onCommit by rememberUpdatedState(commit)
     val onHover by rememberUpdatedState(hover)
     val last = visible.lastIndex
-    val step = position.coerceIn(0, last)
+    val step by rememberUpdatedState(position.coerceIn(0, last))
     Canvas(
         modifier
             .pointerHoverIcon(PointerIcon.Hand)
@@ -83,8 +84,16 @@ internal fun StepSlider(
                                     change.consume()
                                     onPreview(visible[i])
                                 } else {
-                                    pointed = i
-                                    onHover(visible[i], pad + i * gap)
+                                    // Clicks and drags can use the whole track. Titles belong to dots only.
+                                    val center = Offset(pad + i * gap, size.height / 2f)
+                                    val radius = if (i == step) 7.dp else 6.dp
+                                    if ((change.position - center).getDistance() <= radius.toPx()) {
+                                        pointed = i
+                                        onHover(visible[i], center.x)
+                                    } else {
+                                        pointed = -1
+                                        onHover(null, 0f)
+                                    }
                                 }
                             }
                             PointerEventType.Release ->

@@ -3,12 +3,14 @@ package rev
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.ui.*
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.unit.*
 import com.sun.net.httpserver.HttpServer
 import java.io.File
 import java.net.InetSocketAddress
 import kotlinx.coroutines.*
+import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.EncodedImageFormat
 
 /** Called only by --smoke with the self-compiled demo in a temporary project. */
@@ -89,7 +91,7 @@ private fun Shell.checkReviewInput(index: Int) {
             }
         }
     var time = 0L
-    fun draw(scene: ImageComposeScene, picture: String? = null) {
+    fun draw(scene: ImageComposeScene, picture: String? = null): Int =
         Host.edt {
             time += 24_000_000L
             scene.render(time).use { image ->
@@ -99,9 +101,12 @@ private fun Shell.checkReviewInput(index: Int) {
                             File(folder, "$picture.png").writeBytes(it.bytes)
                         }
                     }
+                // Measure the solid title background just above the node, not the dot highlight.
+                if (picture == null) 0 else Bitmap.makeFromImage(image).use { bitmap ->
+                    (0 until image.width).count { bitmap.getColor(it, 26) == fg.toArgb() }
+                }
             }
         }
-    }
     try {
         repeat(4) { draw(list) }
         check(state.canScrollForward)
@@ -162,10 +167,9 @@ private fun Shell.checkReviewInput(index: Int) {
         }
     val ids = desk.ctrl.visibleIndices
     val x = 26f + 848f * ids.indexOf(index) / ids.lastIndex
-    val button = (x - 155f).coerceIn(16f, 574f) + 251f
-    fun mouse(type: PointerEventType, x: Float, y: Float) {
+    fun mouse(scene: ImageComposeScene, type: PointerEventType, x: Float, y: Float) {
         Host.edt {
-            track.sendPointerEvent(
+            scene.sendPointerEvent(
                 type,
                 Offset(x, y),
                 type = PointerType.Mouse,
@@ -173,21 +177,37 @@ private fun Shell.checkReviewInput(index: Int) {
                 button = if (type == PointerEventType.Move) null else PointerButton.Primary,
             )
         }
-        draw(track)
     }
     try {
         repeat(4) { draw(track) }
-        mouse(PointerEventType.Move, x, 69f)
+        val baseline = draw(track, "BeforeHover")
+        mouse(track, PointerEventType.Move, x, 69f)
+        draw(track)
         Thread.sleep(210)
         repeat(6) { draw(track) }
-        draw(track, "Hover")
-        mouse(PointerEventType.Move, button, 23f)
-        mouse(PointerEventType.Press, button, 23f)
-        mouse(PointerEventType.Release, button, 23f)
-        check(desk.chat.pinned?.index == index) { "Timeline question did not pin the hovered step" }
-        println("HOVER QUESTION OK")
+        check(draw(track, "Hover") > baseline + 40) { "Timeline title missing" }
+        mouse(track, PointerEventType.Move, x, 32f)
+        check(draw(track, "Dismissed") <= baseline + 10) { "Title persisted over its own area" }
+        check(desk.chat.pinned == null)
+        println("PASSIVE TIMELINE TITLE OK")
     } finally {
         Host.edt { track.close() }
+    }
+    val ask = Host.edt {
+        ImageComposeScene(240, 60, Density(1f), LayoutDirection.Ltr, Dispatchers.Unconfined) {
+            askButton(index)
+        }
+    }
+    try {
+        repeat(4) { draw(ask) }
+        for (event in listOf(PointerEventType.Move, PointerEventType.Press, PointerEventType.Release)) {
+            mouse(ask, event, 24f, 16f)
+            draw(ask)
+        }
+        check(desk.chat.pinned?.index == index) { "Step question did not pin the requested step" }
+        println("STEP QUESTION OK")
+    } finally {
+        Host.edt { ask.close() }
     }
 }
 

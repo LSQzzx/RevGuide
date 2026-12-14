@@ -63,10 +63,10 @@ class StepSliderTest {
             frame()
         }
 
-        fun hover(x: Float) {
+        fun hover(x: Float, y: Float = 14 * scale) {
             scene.sendPointerEvent(
                 PointerEventType.Move,
-                Offset(x, 14 * scale),
+                Offset(x, y),
                 type = PointerType.Mouse,
             )
             frame()
@@ -141,6 +141,26 @@ class StepSliderTest {
                     assertEquals(ids.lastIndex, track.position)
                     assertTrue(track.commits.isEmpty())
                 }
+            }
+        }
+    }
+
+    @Test
+    fun leavingTheDotImmediatelyClearsHoverInsideTheTrackAndOverTheTip() {
+        for (scale in listOf(1f, 2f)) {
+            Track((760 * scale).toInt(), listOf(0, 1, 5, 9, 12), scale).use { t ->
+                val x = t.tick(2)
+                for ((dx, dy) in listOf(9 to 0, 0 to -9, 5 to 5, 0 to -26)) {
+                    t.hover(x)
+                    assertEquals(5, t.hovered)
+                    t.hover(x + dx * scale, (14 + dy) * scale)
+                    assertNull(t.hovered)
+                }
+                t.hover((x + t.tick(3)) / 2)
+                assertNull(t.hovered)
+                assertTrue(t.commits.isEmpty())
+                t.click(x + 10 * scale)
+                assertEquals(listOf(5), t.commits)
             }
         }
     }
