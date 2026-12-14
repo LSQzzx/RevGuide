@@ -4,6 +4,7 @@ import androidx.compose.runtime.mutableStateOf
 import java.awt.*
 import java.awt.geom.*
 import javax.swing.*
+import javax.swing.plaf.LayerUI
 import kotlin.math.*
 
 private data class Pin(
@@ -21,8 +22,13 @@ internal data class EvidenceRoute(
     val direction: Int = 0,
 )
 
-/** In the existing frame, below popups. The layer is never a mouse or keyboard target. */
-internal class EvidenceOverlay(private val shell: Shell) : JComponent() {
+/**
+ * Paint inside the Swing browser only. A frame-wide transparent component still masks
+ * the heavyweight Compose canvases in AWT, even when contains() always returns false.
+ */
+internal class EvidenceOverlay(private val shell: Shell) : LayerUI<JComponent>() {
+    internal lateinit var surface: JLayer<JComponent>
+        private set
     private val native = NativeEvidence(shell)
     private val pins = linkedMapOf<Any, Pin>()
     private var hovered: Any? = null
@@ -32,19 +38,15 @@ internal class EvidenceOverlay(private val shell: Shell) : JComponent() {
     internal val tips get() = renderedTips.value
     private val refresh = Timer(40) { updateRoutes() }
 
-    override fun contains(x: Int, y: Int) = false
-
-    fun install() {
-        isFocusable = false
-        isOpaque = false
-        shell.frame.layeredPane.add(this, Integer.valueOf(50) as Any)
-    }
+    fun wrap(view: JComponent): JLayer<JComponent> =
+        JLayer(view, this).also { surface = it }
 
     fun close() {
         refresh.stop()
         pins.clear()
         native.clear()
-        parent?.remove(this)
+        routes = emptyList()
+        renderedTips.value = emptyList()
     }
 
     fun pin(key: Any, frame: GuideFrame, point: EvidencePoint, x: Int, y: Int, color: Int) {
@@ -61,7 +63,7 @@ internal class EvidenceOverlay(private val shell: Shell) : JComponent() {
             native.clear()
             renderedTips.value = emptyList()
             routes = emptyList()
-            repaint()
+            surface.repaint()
         }
     }
 
@@ -90,15 +92,15 @@ internal class EvidenceOverlay(private val shell: Shell) : JComponent() {
         val target = native.locate(pin.frame, pin.point) ?: return null
         val panel = target.panel
         if (SwingUtilities.getWindowAncestor(panel) !== shell.frame) return null
-        val view = SwingUtilities.convertRectangle(panel, panel.visibleRect, this)
+        val view = SwingUtilities.convertRectangle(panel, panel.visibleRect, surface)
         if (view.width < 36 || view.height < 24) return null
-        val from = SwingUtilities.convertPoint(shell.right.rightComponent, 0, pin.from.y, this)
+        val from = SwingUtilities.convertPoint(shell.right.rightComponent, 0, pin.from.y, surface)
         val rows = panel.visibleLayouts
         if (rows.isEmpty()) return null
         val row = rows.firstOrNull { it.index == target.index }
         if (row != null) {
             val bounds = target.box(row) ?: return null
-            val rect = SwingUtilities.convertRectangle(panel, bounds, this)
+            val rect = SwingUtilities.convertRectangle(panel, bounds, surface)
             rect.grow(4, 1)
             val visible = rect.intersection(view)
             if (visible.width > 2 && visible.height > 3) {
@@ -118,13 +120,12 @@ internal class EvidenceOverlay(private val shell: Shell) : JComponent() {
 
     internal fun updateRoutes() {
         check(SwingUtilities.isEventDispatchThread())
-        val pane = parent ?: return
-        if (width != pane.width || height != pane.height) setBounds(0, 0, pane.width, pane.height)
+        if (!::surface.isInitialized || shell.desk.closing) return
         val connected = mutableListOf<Tip>()
         val lanes = mutableMapOf<Int, Int>()
         val next =
             if (shell.page != "browser" || !shell.agentOpen || !shell.showArrows ||
-                shell.desk.history.preview >= 0 || !isShowing) emptyList()
+                shell.desk.history.preview >= 0 || !surface.isShowing) emptyList()
             else pins.entries.sortedBy { it.value.from.y }.mapNotNull { (key, pin) ->
                 val path = route(pin, hovered === key) ?: return@mapNotNull null
                 connected.add(Tip(pin.from.x, pin.from.y, pin.color.rgb, hovered === key))
@@ -139,16 +140,17 @@ internal class EvidenceOverlay(private val shell: Shell) : JComponent() {
         renderedTips.value = connected
         if (next != routes) {
             routes = next
-            repaint()
+            surface.repaint()
         } else if (hovered != null) {
             next.firstOrNull { it.active }?.let {
-                repaint(min(it.from.x, it.end.x) - 6, min(it.from.y, it.end.y) - 56,
+                surface.repaint(min(it.from.x, it.end.x) - 6, min(it.from.y, it.end.y) - 56,
                     abs(it.from.x - it.end.x) + 12, abs(it.from.y - it.end.y) + 112)
             }
         }
     }
 
-    override fun paintComponent(g: Graphics) {
+    override fun paint(g: Graphics, c: JComponent) {
+        super.paint(g, c)
         if (routes.isEmpty()) return
         val pen = g.create() as Graphics2D
         try {

@@ -92,7 +92,14 @@ class Launcher : GhidraLaunchable {
                 }
                 capture("Home")
                 if (System.getenv("REV_KEYS") != null) {
-                    // Focus handoff is asynchronous when another application owns the desktop.
+                    // A second JVM can initially be behind the user's running app. Request
+                    // activation once for this isolated keyboard test, never on normal launch.
+                    Host.edt {
+                        val desktop = java.awt.Desktop.getDesktop()
+                        if (!host.frame.isFocused &&
+                            desktop.isSupported(java.awt.Desktop.Action.APP_REQUEST_FOREGROUND)
+                        ) desktop.requestForeground(true)
+                    }
                     var stable = 0
                     val deadline = System.nanoTime() + 6_000_000_000L
                     while (System.nanoTime() < deadline) {
@@ -121,7 +128,9 @@ class Launcher : GhidraLaunchable {
                     Host.edt {
                         val keyboard =
                             java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager()
-                        val target = requireNotNull(keyboard.focusOwner)
+                        val target = checkNotNull(keyboard.focusOwner) {
+                            "No keyboard focus for smoke window (active=${host.frame.isActive})"
+                        }
                         check(javax.swing.SwingUtilities.isDescendingFrom(target, shell.cards)) {
                             "Unexpected focus: " +
                                 generateSequence(target) { it.parent }

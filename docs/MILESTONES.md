@@ -49,3 +49,5 @@
 - v1.5.0 · Verify simultaneous native evidence boxes, visible and clipped arrows, view switching, dark and light palettes, replay and stored review notes.
 
 - v1.5.1 · Verify inline evidence positioning and history navigation from text links, including restored sessions, Markdown tables, narrow sidebars and both color modes.
+
+- v1.5.2 · Isolate evidence painting from the five Compose surfaces. Verify Swing hit testing, non-overlap and routing after replay, theme switches and toggling arrows.
