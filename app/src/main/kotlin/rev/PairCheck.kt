@@ -1,6 +1,9 @@
 package rev
 
 import kotlinx.serialization.json.*
+import java.awt.Component
+import java.awt.Container
+import java.awt.event.MouseEvent
 import java.awt.image.BufferedImage
 import java.io.File
 import javax.imageio.ImageIO
@@ -142,6 +145,21 @@ internal fun Shell.checkViewPair(capture: (String) -> Unit) {
         desk.guide.show(saved)
     }
     Thread.sleep(700)
-    Host.edt { check(shown().toSet() == setOf(code, asm)) }
+    Host.edt {
+        check(shown().toSet() == setOf(code, asm) && pair.automatic)
+        fun divider(c: Component): Component? = when {
+            !c.isShowing -> null
+            c.javaClass.name == "docking.SplitPanel\$Divider" -> c
+            c is Container -> c.components.firstNotNullOfOrNull(::divider)
+            else -> null
+        }
+        val handle = checkNotNull(divider(arrows.surface))
+        handle.dispatchEvent(MouseEvent(handle, MouseEvent.MOUSE_DRAGGED, System.currentTimeMillis(),
+            MouseEvent.BUTTON1_DOWN_MASK, 6, 6, 0, false))
+        check(!pair.automatic) { "Manual divider drag must take precedence over auto layout" }
+        pair.toggle()
+        check(pair.automatic)
+        println("MANUAL DIVIDER OK")
+    }
     println("DUAL VIEW OK")
 }

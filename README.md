@@ -55,7 +55,7 @@ RevGuide 是面向 Apple Silicon Mac 的静态逆向分析工作台。你可以�
 在 [GitHub Releases](https://github.com/LSQzzx/RevGuide/releases/latest) 下载匹配的 `RevGuide-<版本>-arm64.dmg` 和 `.dmg.sha256`，在下载目录运行下面的命令校验文件。将版本号替换为实际下载的版本。
 
 ```sh
-shasum -a 256 -c RevGuide-1.7.1-arm64.dmg.sha256
+shasum -a 256 -c RevGuide-1.7.2-arm64.dmg.sha256
 ```
 
 确认输出为 `OK` 后，打开 DMG，把 **RevGuide** 拖入「应用程序」。安装包内置 Java 21 和 Ghidra 12.1.2，采用本地临时签名，尚未经过 Apple 公证。模型服务需单独配置。
