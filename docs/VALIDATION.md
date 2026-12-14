@@ -102,3 +102,9 @@ Inspected the 265 dp and 360–366 dp sidebar previews. In the first narrow prev
 Validated the workflow with actionlint and checked stable and invalid version inputs. The local JDK 21 build, smoke test, signed app packaging, DMG digest, bundled notices and isolated read-only image run passed on Apple Silicon. Documentation screenshots use the compiled teaching fixture and deterministic responses. The release job repeats the packaging and mounted image checks on GitHub.
 
 The initial GitHub build on macOS 15 passed packaging and digest checks. Xcode 16.4 then interpreted the input path after -verify_arch as an additional architecture. Putting the executable before the command passed the local mounted image test again. The full smoke checks remain enabled on the hosted runner.
+
+## v1.5.0
+
+On macOS arm64 with Ghidra 12.1.2 and JDK 21, all 46 JUnit tests passed. The compiled demo and deterministic review fixture exercised three notes in the native decompiler and two Listing rows. The mounted test checked distinct origins, a clipped viewport, separated offscreen tips, revealing a line, native hit testing, palette changes, toggling the overlay and preservation of the step cursor. The replay and second-process checks verified persisted notes. An early cold launch had no keyboard focus. The full scripts/check rerun, including the keyboard check, and the signed read-only DMG smoke test passed.
+
+This verifies the display using deterministic responses. A live provider may return fewer points or omit them. Legacy matches use local evidence only. Detached native windows, ambiguous text and unsupported views do not receive cross-window arrows.
