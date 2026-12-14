@@ -98,7 +98,7 @@ fun Shell.landing() {
         Column(
             Modifier.widthIn(max = 660.dp)
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .panelVertical(rememberScrollState())
                 .padding(bottom = 36.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -460,7 +460,7 @@ internal fun sidebarReader(
 ) {
     Box(modifier.fillMaxWidth()) {
         LazyColumn(
-            Modifier.fillMaxSize(),
+            Modifier.fillMaxSize().wheelPixels(scroll),
             state = scroll,
             contentPadding = PaddingValues(start = 4.dp, end = 12.dp, top = 14.dp, bottom = 14.dp),
             verticalArrangement = Arrangement.spacedBy(readingGap),

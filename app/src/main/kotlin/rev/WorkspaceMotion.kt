@@ -38,12 +38,38 @@ internal class WorkspaceMotion(private val shell: Shell) : LayerUI<JSplitPane>()
     private var progress = 0.0
     private var origin = 0
     private var size = Dimension()
+    internal var onPaint: ((Rectangle, Long) -> Unit)? = null
     internal var onFrame: ((Int) -> Unit)? = null
     val moving get() = prior != null
 
     fun wrap(view: JSplitPane) = JLayer(view, this).also { root = it }
 
+    // During a wheel gesture let the moving Compose pane draw to Swing directly.
+    // Never restore stale pixels across it from the native arrow animation.
+    private var direct: Rectangle? = null
+    private val settle = Timer(110) { finishScroll() }.apply { isRepeats = false }
+
+    fun scroll(panel: Component) {
+        if (shell.page != "browser" || moving || !panel.isShowing || base == null) return
+        val area = SwingUtilities.convertRectangle(panel.parent, panel.bounds, root)
+        if (direct != area) {
+            finishScroll()
+            direct = area
+        }
+        settle.restart()
+    }
+
+    private fun finishScroll() {
+        settle.stop()
+        val area = direct ?: return
+        direct = null
+        if (root.isShowing) root.paintImmediately(area)
+    }
+
     fun cancel() {
+        settle.stop()
+        direct = null
+        shell.hints.hide()
         ticks.stop()
         prior?.let {
             spare?.flush()
@@ -69,6 +95,15 @@ internal class WorkspaceMotion(private val shell: Shell) : LayerUI<JSplitPane>()
     }
 
     fun transition(left: Boolean, change: () -> Unit) {
+        finishScroll()
+        if (::root.isInitialized && root.isShowing && base == null && root.size == size && !moving) {
+            val snapshot = capture()
+            val pen = snapshot.createGraphics()
+            try {
+                pen.scale(scale, scale)
+                root.view.paint(pen)
+            } finally { pen.dispose() }
+        }
         if (!::root.isInitialized || !root.isShowing || base == null || root.size != size) {
             cancel()
             change()
@@ -107,15 +142,30 @@ internal class WorkspaceMotion(private val shell: Shell) : LayerUI<JSplitPane>()
         }
     }
 
+    private var pendingClear: Rectangle? = null
+
+    // A change of route damages only the paint overlay. A normal repaint here would
+    // render both the assistant and the native browser again for every wheel event.
     fun clearRoutes(bounds: Rectangle) {
-        if (!::root.isInitialized || moving || bounds.isEmpty) return
-        val area = SwingUtilities.convertRectangle(shell.arrows.surface, bounds, root)
-        root.repaint(area)
+        if (!::root.isInitialized || moving || bounds.isEmpty || shell.page != "browser") return
+        val pending = pendingClear
+        if (pending != null) {
+            pending.add(bounds)
+            return
+        }
+        pendingClear = Rectangle(bounds)
+        SwingUtilities.invokeLater { pendingClear?.let(::animateRoutes) }
     }
 
     fun animateRoutes(bounds: Rectangle) {
-        if (moving || base == null || !root.isShowing || bounds.isEmpty) return
-        val area = SwingUtilities.convertRectangle(shell.arrows.surface, bounds, root)
+        val damage = pendingClear?.union(bounds) ?: bounds
+        pendingClear = null
+        if (moving || base == null || !root.isShowing || damage.isEmpty || shell.page != "browser") return
+        val area = SwingUtilities.convertRectangle(shell.arrows.surface, damage, root)
+        direct?.let { pane ->
+            if (area.intersects(pane)) area.width = pane.x - area.x
+        }
+        if (area.isEmpty) return
         presenting = true
         try { root.paintImmediately(area) } finally { presenting = false }
     }
@@ -206,7 +256,15 @@ internal class WorkspaceMotion(private val shell: Shell) : LayerUI<JSplitPane>()
         onFrame?.invoke(at)
     }
 
+    private fun capture() = base ?: (spare ?: BufferedImage((size.width * scale).roundToInt(),
+        (size.height * scale).roundToInt(), BufferedImage.TYPE_INT_RGB)).also {
+        base = it
+        spare = null
+        it.accelerationPriority = 0f
+    }
+
     override fun paint(g: Graphics, c: JComponent) {
+        val begin = if (onPaint != null) System.nanoTime() else 0L
         if (c.width <= 0 || c.height <= 0) return
         val ratio = c.graphicsConfiguration?.defaultTransform?.scaleX ?: 1.0
         if (c.size != size || ratio != scale) {
@@ -218,12 +276,20 @@ internal class WorkspaceMotion(private val shell: Shell) : LayerUI<JSplitPane>()
             base?.flush()
             base = null
         }
-        val fresh = base == null
-        val image = base ?: (spare ?: BufferedImage((size.width * scale).roundToInt(),
-            (size.height * scale).roundToInt(), BufferedImage.TYPE_INT_RGB)).also {
-                base = it
-                spare = null
+        val browser = shell.page == "browser"
+        if (!moving && (!browser || (!presenting && direct?.contains(g.clipBounds ?: c.bounds) == true))) {
+            if (!browser) {
+                base?.flush()
+                base = null
             }
+            super.paint(g, c)
+            if (browser) shell.arrows.paintRoutes(g, c)
+            shell.hints.paint(g)
+            onPaint?.invoke(g.clipBounds ?: c.bounds, System.nanoTime() - begin)
+            return
+        }
+        val fresh = base == null
+        val image = capture()
         if (fresh || (!moving && !presenting)) {
             val pen = image.createGraphics()
             try {
@@ -254,8 +320,15 @@ internal class WorkspaceMotion(private val shell: Shell) : LayerUI<JSplitPane>()
             }
             drawTransition(g as Graphics2D, image)
         } else {
-            g.drawImage(image, 0, 0, size.width, size.height, null)
+            val area = g.clipBounds ?: Rectangle(size)
+            val endX = area.x + area.width
+            val endY = area.y + area.height
+            g.drawImage(image, area.x, area.y, endX, endY,
+                (area.x * scale).roundToInt(), (area.y * scale).roundToInt(),
+                (endX * scale).roundToInt(), (endY * scale).roundToInt(), null)
             shell.arrows.paintRoutes(g, c)
+            shell.hints.paint(g)
+            if (!presenting) onPaint?.invoke(g.clipBounds ?: c.bounds, System.nanoTime() - begin)
         }
     }
 }

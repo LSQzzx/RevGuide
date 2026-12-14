@@ -19,6 +19,9 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
+import java.awt.Rectangle
+import java.awt.event.MouseEvent
+import kotlin.math.roundToInt
 
 /** One monochrome stroke weight for navigation, playback and composer controls. */
 private val paths =
@@ -131,7 +134,7 @@ fun Shell.hit(
         .clickable(source, indication = null, role = Role.Button, onClick = action)
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun Shell.tool(
     icon: String,
@@ -140,21 +143,24 @@ fun Shell.tool(
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
-    TooltipArea(
-        tooltip = {
-            Surface(shape = RoundedCornerShape(6.dp), color = fg) {
-                Text(hint, Modifier.padding(9.dp, 5.dp), fontSize = 12.sp, color = bg)
-            }
-        },
-        delayMillis = 520,
-    ) {
-        val base = Modifier.size(30.dp).semantics { contentDescription = hint }
-        Box(
-            if (enabled) hit(base, active, 7, onClick) else base,
-            contentAlignment = Alignment.Center,
-        ) {
-            Glyph(icon, color = if (!enabled) quiet.copy(.35f) else if (active) fg else quiet)
+    val key = remember { Any() }
+    DisposableEffect(key, hint) { onDispose { hints.hide(key) } }
+    val base = Modifier.size(30.dp).semantics { contentDescription = hint }
+        .onPointerEvent(PointerEventType.Enter) { event ->
+            val mouse = event.nativeEvent as? MouseEvent ?: return@onPointerEvent
+            val local = event.changes.firstOrNull()?.position ?: return@onPointerEvent
+            hints.enter(key, hint, Rectangle(
+                mouse.xOnScreen - (local.x / density).roundToInt(),
+                mouse.yOnScreen - (local.y / density).roundToInt(),
+                (size.width / density).roundToInt(), (size.height / density).roundToInt()))
         }
+        .onPointerEvent(PointerEventType.Exit) { hints.hide(key) }
+        .onPointerEvent(PointerEventType.Press, PointerEventPass.Initial) { hints.hide(key) }
+    Box(
+        if (enabled) hit(base, active, 7, onClick) else base,
+        contentAlignment = Alignment.Center,
+    ) {
+        Glyph(icon, color = if (!enabled) quiet.copy(.35f) else if (active) fg else quiet)
     }
 }
 
@@ -322,7 +328,7 @@ private fun Shell.compactNav() {
         tool("sidebar") { toggleFromButton("left") }
         Spacer(Modifier.height(12.dp))
         Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()),
+            Modifier.weight(1f).panelVertical(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
@@ -373,7 +379,7 @@ fun Shell.navigation() {
             ) {
                 tool("sidebar") { toggleFromButton("left") }
             }
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            Column(Modifier.weight(1f).panelVertical(rememberScrollState())) {
                 navItem("new", t("newAnalysis"), page == "home", "⌘ N") { goto("home") }
                 navItem("search", t("search"), page == "search", "⇧⌘ F") { goto("search") }
                 navItem("import", t("import"), shortcut = "⇧⌘ O") { importSample() }

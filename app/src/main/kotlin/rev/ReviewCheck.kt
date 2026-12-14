@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.unit.*
 import com.sun.net.httpserver.HttpServer
+import java.awt.event.MouseWheelEvent
 import java.io.File
 import java.net.InetSocketAddress
 import kotlinx.coroutines.*
@@ -150,6 +151,18 @@ private fun Shell.checkReviewInput(index: Int) {
             }
             repeat(15) { draw(reader) }
         }
+        // A precise 0.35-unit event at amount 2 and 1x density must move exactly seven pixels.
+        Host.edt {
+            val event = MouseWheelEvent(left, MouseWheelEvent.MOUSE_WHEEL,
+                System.currentTimeMillis(), 0, 110, 142, 110, 142, 0, false,
+                MouseWheelEvent.WHEEL_UNIT_SCROLL, 2, 0, .35)
+            reader.sendPointerEvent(PointerEventType.Scroll, Offset(110f, 142f),
+                scrollDelta = Offset(0f, .35f), type = PointerType.Mouse, nativeEvent = event)
+            check(readerState.firstVisibleItemScrollOffset == 7) { "Delayed fractional wheel input" }
+        }
+        repeat(15) { draw(reader) }
+        check(readerState.firstVisibleItemScrollOffset == 7) { "Double wheel delivery" }
+        println("PRECISE PANEL WHEEL OK")
         wheel(4f)
         val moved = readerState.firstVisibleItemScrollOffset
         check(moved > 0) { "Narrow walkthrough did not scroll" }

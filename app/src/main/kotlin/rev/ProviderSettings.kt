@@ -86,7 +86,7 @@ fun Shell.providerSettings() {
     }
 
     Text(t("providerHelp"), color = quiet, fontSize = 13.sp)
-    Row(Modifier.horizontalScroll(rememberScrollState())) {
+    Row(Modifier.panelHorizontal(rememberScrollState())) {
         prefs.getProperty("profiles", "default").split(",").forEach { id ->
             val p = Profile.from(prefs, id)
             TextButton(
@@ -225,7 +225,7 @@ fun Shell.providerSettings() {
         }
     }
     if (status.isNotEmpty()) Text(status, color = quiet, fontSize = 13.sp)
-    Row(Modifier.horizontalScroll(rememberScrollState())) {
+    Row(Modifier.panelHorizontal(rememberScrollState())) {
         Button({ commit() }, enabled = !desk.busy) { Text(t("save")) }
         TextButton({ commit(test = true) }, enabled = !desk.busy) { Text(t("test")) }
         TextButton(

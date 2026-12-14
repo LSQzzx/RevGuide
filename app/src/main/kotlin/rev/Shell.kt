@@ -7,6 +7,7 @@ import androidx.compose.material.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.awt.ComposePanel
+import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.font.FontWeight
@@ -124,6 +125,7 @@ class Shell(val host: Host, val home: File, val prefs: Properties) {
         val end = (desk.history.index + 1).coerceIn(0, steps.size)
         steps.subList(0, end).hypotheses(desk.ctrl.visibleIndices.toSet())
     }
+    internal val hints = ButtonHints(this)
     internal val motion = WorkspaceMotion(this)
 
     // Finish the Compose pointer dispatch before changing the component hierarchy.
@@ -202,9 +204,11 @@ class Shell(val host: Host, val home: File, val prefs: Properties) {
             }
     }
 
+    @OptIn(ExperimentalComposeUiApi::class)
     fun compose(block: @Composable () -> Unit) =
         ComposePanel().apply {
             minimumSize = Dimension(0, 0)
+            val pane = this
             setContent {
                 val scheme = if (dark) darkColors() else lightColors()
                 MaterialTheme(
@@ -237,7 +241,11 @@ class Shell(val host: Host, val home: File, val prefs: Properties) {
                                 ),
                         ),
                 ) {
-                    Surface(Modifier.fillMaxSize(), color = bg, contentColor = fg) { block() }
+                    val surface = Modifier.fillMaxSize()
+                        .onPointerEvent(PointerEventType.Scroll, PointerEventPass.Initial) {
+                            motion.scroll(pane)
+                        }
+                    Surface(surface, color = bg, contentColor = fg) { block() }
                 }
             }
         }
@@ -600,7 +608,7 @@ class Shell(val host: Host, val home: File, val prefs: Properties) {
                     Text(t("wheelSpeed"), fontWeight = FontWeight.Medium)
                 }
                 Row(
-                    Modifier.horizontalScroll(rememberScrollState())
+                    Modifier.panelHorizontal(rememberScrollState())
                         .background(panel, RoundedCornerShape(9.dp))
                         .padding(3.dp)
                 ) {
@@ -656,7 +664,7 @@ class Shell(val host: Host, val home: File, val prefs: Properties) {
         }
         Column(
             Modifier.fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .panelVertical(rememberScrollState())
                 .wrapContentWidth(Alignment.CenterHorizontally)
                 .widthIn(max = 760.dp)
                 .fillMaxWidth()

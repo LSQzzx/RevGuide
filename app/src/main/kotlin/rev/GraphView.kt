@@ -532,7 +532,7 @@ fun Shell.analysisGraph() {
         Row(
             Modifier.fillMaxWidth()
                 .background(bg)
-                .horizontalScroll(rememberScrollState())
+                .panelHorizontal(rememberScrollState())
                 .padding(10.dp, 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -615,7 +615,7 @@ fun Shell.analysisGraph() {
         Row(
             Modifier.fillMaxWidth()
                 .background(bg)
-                .horizontalScroll(rememberScrollState())
+                .panelHorizontal(rememberScrollState())
                 .padding(10.dp, 6.dp),
             horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
@@ -651,7 +651,7 @@ fun Shell.analysisGraph() {
                 Text(t("noLinks"), Modifier.align(Alignment.Center), color = quiet)
             else if (view.list) {
                 LazyColumn(
-                    Modifier.fillMaxSize().padding(12.dp),
+                    Modifier.fillMaxSize().wheelPixels(scroll).padding(12.dp),
                     state = scroll,
                     verticalArrangement = Arrangement.spacedBy(7.dp),
                 ) {

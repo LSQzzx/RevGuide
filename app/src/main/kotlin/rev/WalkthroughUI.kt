@@ -102,7 +102,14 @@ fun Shell.guideBar() {
                 )
             }
         }
-        tool("dual", t(if (pair.automatic) "pairOff" else "pairOn"), active = pair.automatic) {
+        val pairHint = when {
+            !pair.automatic -> "pairOn"
+            !g.follow -> "pairFollow"
+            pair.comparing -> "pairOff"
+            f?.points.orEmpty().primaryViews().size < 2 -> "pairSingle"
+            else -> "pairCustom"
+        }
+        tool("dual", t(pairHint), active = pair.automatic) {
             pair.toggle()
         }
         if (f != null && f.points.isNotEmpty()) {

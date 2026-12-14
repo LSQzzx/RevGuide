@@ -429,7 +429,7 @@ private fun Shell.timelineBar(
                     fontSize = 12.sp,
                 )
             }
-            Box(Modifier.fillMaxWidth().horizontalScroll(scroll)) {
+            Box(Modifier.fillMaxWidth().panelHorizontal(scroll)) {
                 StepSlider(
                     position,
                     visible,

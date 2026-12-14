@@ -13,7 +13,7 @@ import java.awt.event.MouseEvent
 internal class ViewPair(private val ui: Shell) {
     private val manager get() = ui.host.tool.windowManager
     private var opened: EvidenceView? = null
-    private var original: Element? = null
+    private var original by mutableStateOf<Element?>(null)
     val comparing get() = original != null
     private var expected: List<String>? = null
     private var arranged = emptyList<EvidenceView>()
