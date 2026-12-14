@@ -1,5 +1,8 @@
 package rev
 
+import androidx.compose.ui.awt.ComposePanel
+import java.awt.Component
+import java.awt.Container
 import java.math.BigInteger
 import javax.swing.SwingUtilities
 import kotlinx.serialization.json.*
@@ -29,10 +32,11 @@ internal fun Shell.checkEvidenceArrows(capture: (String) -> Unit) {
     try {
         Host.edt {
             check(arrows.routes.map { it.from }.distinct().size == 3)
+            checkArrowSurface()
             val box = arrows.routes.firstNotNullOf { it.box }
-            check(!arrows.contains(box.x, box.y))
-            val c = SwingUtilities.getDeepestComponentAt(arrows.parent, box.x + 1, box.y + 1)
-            check(c !== arrows && c != null)
+            val layer = arrows.surface
+            val c = SwingUtilities.getDeepestComponentAt(layer, box.x + 1, box.y + 1)
+            check(SwingUtilities.isDescendingFrom(c, field))
             field.setSize(field.width, 80)
             field.showIndex(BigInteger.ZERO, 0)
         }
@@ -50,10 +54,12 @@ internal fun Shell.checkEvidenceArrows(capture: (String) -> Unit) {
         capture("ArrowsVisible")
         Host.edt { changeTheme(true) }
         awaitRoutes("night") { routes -> routes.size == 3 && routes.any { it.color.red == 115 } }
+        Host.edt { checkArrowSurface() }
         capture("ArrowsNight")
         Host.edt { changeTheme(false) }
         Host.edt { showArrows = false }
         awaitRoutes("toggle off") { it.isEmpty() }
+        Host.edt { checkArrowSurface() }
         Host.edt { showArrows = true }
         awaitRoutes("toggle on") { it.size == 3 }
         val address = original.lesson.step.d.at
@@ -73,6 +79,7 @@ internal fun Shell.checkEvidenceArrows(capture: (String) -> Unit) {
         val review = GuideFrame(lesson, "reviewing", address, original.symbol, "Listing", lesson.evidencePoints())
         Host.edt { guide.frame = review }
         awaitRoutes("listing") { it.size == 2 && it.all { r -> r.box != null } }
+        Host.edt { checkArrowSurface() }
         capture("ListingArrows")
         check(cursor == desk.history.index && location == start)
         println("EVIDENCE ARROWS OK")
@@ -84,4 +91,27 @@ internal fun Shell.checkEvidenceArrows(capture: (String) -> Unit) {
             showArrows = true
         }
     }
+}
+
+/** AWT can mask a Canvas even when Swing hit-testing succeeds. Check actual layer geometry. */
+private fun Shell.checkArrowSurface() {
+    check(SwingUtilities.isEventDispatchThread())
+    val layer = arrows.surface
+    check(layer.isShowing && SwingUtilities.isDescendingFrom(layer, cards))
+    check(!layer.glassPane.isVisible && layer.layerEventMask == 0L)
+    val area = SwingUtilities.convertRectangle(layer.parent, layer.bounds, frame)
+    check(!area.isEmpty)
+    var panels = 0
+    fun visit(c: Component) {
+        if (!c.isShowing) return
+        if (c is ComposePanel) {
+            val bounds = SwingUtilities.convertRectangle(c.parent, c.bounds, frame)
+            check(!area.intersects(bounds)) { "Evidence paint area $area overlaps Compose $bounds" }
+            panels++
+        } else if (c is Container && c !== layer) {
+            c.components.forEach(::visit)
+        }
+    }
+    visit(left)
+    check(panels == 5) { "Expected navigation, header, guide, timeline and assistant, got $panels" }
 }

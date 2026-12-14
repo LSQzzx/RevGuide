@@ -357,7 +357,7 @@ class Shell(val host: Host, val home: File, val prefs: Properties) {
                     compose { guideBar() }.apply { preferredSize = Dimension(400, 66) },
                     BorderLayout.NORTH,
                 )
-                add(native)
+                add(arrows.wrap(native as JComponent))
             }
         cards.add(guidedBrowser, "browser")
         val view = compose { if (page != "report" && page != "browser") content() }
@@ -429,7 +429,6 @@ class Shell(val host: Host, val home: File, val prefs: Properties) {
             }
         host.show()
         codeScroll.start()
-        arrows.install()
         SwingUtilities.invokeLater {
             frame.validate()
             if (page == "home") view.requestFocusInWindow()
