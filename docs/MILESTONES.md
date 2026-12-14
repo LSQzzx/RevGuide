@@ -53,3 +53,5 @@
 - v1.5.2 · Isolate evidence painting from the five Compose surfaces. Verify Swing hit testing, non-overlap and routing after replay, theme switches and toggling arrows.
 
 - v1.6.0 · Resolve verified sources across steps, compare at most two native views, preview inline references and switch secondary tabs without advancing history.
+
+- v1.6.1 · Verify that timeline titles disappear when crossing gaps or entering the title area. Keep the entire track usable for clicks and scrubbing.

@@ -42,7 +42,7 @@ Questions use an independent Chat Completions request with no tool schema or dis
 
 SQLite questions are keyed by branch, session and the original stored step sequence. Projection maps the selected playback index back to that sequence. Only completed pairs are stored, separately from program checkpoints, evidence and exports. Threads do not propagate into a fork. Branch deletion removes associated conversations.
 
-The timeline uses the same pixel mapping for drawing, hover, drag and release. Hover does not set the history preview. A question pins the hovered step rather than navigating to it. Only release or explicit navigation requests a database restore. Dense timelines widen the track within the layout coordinate range. The timeline command row hosts the question tooltip so it can be clicked without crossing a Swing panel boundary.
+The timeline uses the same pixel mapping for drawing, hover, drag and release. Hover does not set the history preview. Only the dot itself triggers a delayed, passive title. Leaving its hit radius immediately disposes the title, even when the pointer moves over the former title area. Clicks and drags still use the full track. Only release or explicit navigation requests a database restore. Dense timelines widen the track within the layout coordinate range.
 
 The report uses one vertically scrolling lazy list, a fixed external header, an explicit scrollbar and separate full-session and historical views. The Markdown renderer accepts headings, code fences, simple pipe tables, bold and inline code. It renders text only and never executes embedded markup.
 
