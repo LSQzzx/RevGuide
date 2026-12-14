@@ -67,6 +67,7 @@ class Shell(val host: Host, val home: File, val prefs: Properties) {
     val cards = JPanel(CardLayout())
     internal val reportScroll = ReportScroll()
     internal val arrows = EvidenceOverlay(this)
+    internal val pair = ViewPair(this)
     internal var showArrows by mutableStateOf(prefs["guide.arrows"] != "false")
     private val reportCard = JPanel(BorderLayout())
     val frame = host.frame
@@ -195,7 +196,16 @@ class Shell(val host: Host, val home: File, val prefs: Properties) {
             }
         (cards.layout as CardLayout).show(cards, card)
         arrange()
-        if (id == "browser") host.tool.getComponentProvider("Listing")?.requestFocus()
+        if (id == "browser") {
+            val current = desk.guide.frame
+            val primary = current?.points?.primaryViews()?.firstOrNull()
+            if (desk.guide.follow && current != null) {
+                pair.arrange(current)
+                arrows.follow(current)
+            }
+            val name = if (pair.comparing) primary?.provider else null
+            host.tool.getComponentProvider(name ?: "Listing")?.requestFocus()
+        }
         if (id == "home")
             SwingUtilities.invokeLater {
                 if (page == "home") cards.getComponent(1).requestFocusInWindow()
@@ -378,6 +388,7 @@ class Shell(val host: Host, val home: File, val prefs: Properties) {
                 Box(Modifier.fillMaxSize()) {
                     controls()
                     arrows.leaders(Modifier.matchParentSize())
+                    evidencePreview()
                 }
             }
         })
@@ -431,6 +442,7 @@ class Shell(val host: Host, val home: File, val prefs: Properties) {
         codeScroll.start()
         SwingUtilities.invokeLater {
             frame.validate()
+            pair.rememberLayout()
             if (page == "home") view.requestFocusInWindow()
             mounted = true
             arrange()

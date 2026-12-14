@@ -102,6 +102,9 @@ fun Shell.guideBar() {
                 )
             }
         }
+        tool("dual", t(if (pair.automatic) "pairOff" else "pairOn"), active = pair.automatic) {
+            pair.toggle()
+        }
         if (f != null && f.points.isNotEmpty()) {
             tool(
                 "pointers",
@@ -138,7 +141,7 @@ fun Shell.lessonPanel() {
     val steps = s.refs.filter { it in 1..i && it - 1 in ctrl.visibleIndices }.toSet()
     val why = l.why.ifBlank { l.prior }
     val linked = !pending && f.points.isNotEmpty() && page == "browser" &&
-        showArrows && desk.chat.pinned == null
+        (showArrows || f.points.primaryViews().size == 2) && desk.chat.pinned == null
     val reviewSteps = l.review?.let { Step(it, "").evidenceIds }.orEmpty()
     val cited = steps + reviewSteps.filter { it in 1..i && it - 1 in ctrl.visibleIndices }
     val unplaced = remember(steps, l) {
@@ -168,7 +171,7 @@ fun Shell.lessonPanel() {
     }
     if (d.op == "finish") {
         if (!pending) {
-            reportBody(l.conclusion, steps, includeMissing = steps)
+            reportBody(l.conclusion, steps, if (linked) f else null, includeMissing = steps)
             TextButton({ goto("report") }) { Text(t("openReport"), color = accent) }
         }
     } else {

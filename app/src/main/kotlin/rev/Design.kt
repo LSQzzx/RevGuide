@@ -50,6 +50,7 @@ private val paths =
         "folder" to "M3 6Q3 4 5 4H10L13 7H19Q21 7 21 9V18Q21 20 19 20H5Q3 20 3 18ZM3 10H21",
         "settings" to
             "M3 6H7M11 6H21M3 12H13M17 12H21M3 18H6M10 18H21M11 6A2 2 0 1 1 7 6A2 2 0 1 1 11 6M17 12A2 2 0 1 1 13 12A2 2 0 1 1 17 12M10 18A2 2 0 1 1 6 18A2 2 0 1 1 10 18",
+        "dual" to "M3 4H21V20H3ZM12 4V20",
         "pointers" to
             "M20 12C11 12 14 5 4 5M8 2L4 5L8 8M20 12C11 12 14 19 4 19M8 16L4 19L8 22",
         "branch" to

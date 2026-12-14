@@ -1,6 +1,12 @@
 package rev
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.Text
 import androidx.compose.runtime.*
@@ -97,7 +103,12 @@ internal fun Shell.answerText(
         SelectionContainer { Text(base, modifier, style = style) }
         return
     }
-    val (display, spans) = remember(base, mentions) { decorateSteps(base, mentions) }
+    val (display, spans) = remember(base, mentions, frame) {
+        val points = frame?.points.orEmpty()
+        val icons = if (points.primaryViews().size < 2) emptyMap() else
+            points.indices.associateWith { points[it].view.icon }
+        decorateSteps(base, mentions, icons)
+    }
     val anchors = remember(spans, dark) {
         spans.map { m -> TextAnchor(m, m.point?.let { tint(hues[it % hues.size]) } ?: accent) }
     }
@@ -139,5 +150,38 @@ internal fun Shell.answerText(
             style = style,
             onTextLayout = { pins.layout = it; pins.position() },
         )
+    }
+}
+
+private val EvidenceView.icon get() = when (this) {
+    EvidenceView.CODE -> "‹›"
+    EvidenceView.LISTING -> "≡"
+    EvidenceView.STRINGS -> "“”"
+    EvidenceView.FUNCTIONS -> "ƒ"
+}
+
+internal data class Peek(val point: EvidencePoint, val y: Int, val rgb: Int)
+
+@Composable
+internal fun Shell.evidencePreview() {
+    val peek = arrows.preview ?: return
+    if (page != "browser") return
+    val point = peek.point
+    val color = Color(peek.rgb)
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val top = if (peek.y.dp + 160.dp < maxHeight) peek.y.dp + 9.dp else (peek.y.dp - 165.dp).coerceAtLeast(0.dp)
+        Column(
+            Modifier.offset(y = top).fillMaxWidth().padding(horizontal = 14.dp)
+                .background(panel, RoundedCornerShape(12.dp))
+                .border(1.dp, color.copy(.55f), RoundedCornerShape(12.dp)).padding(13.dp, 10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(listOf(point.view.icon + " " + point.view.provider, point.address.ifBlank { point.function },
+                if (point.source > 0) "#${point.source}" else "").filter { it.isNotBlank() }.joinToString(" · "),
+                color = color, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text(point.line.take(500), color = fg, fontSize = 13.sp, fontFamily = FontFamily.Monospace,
+                lineHeight = 19.sp, maxLines = 4, overflow = TextOverflow.Ellipsis)
+            Text(t("peekTarget"), color = quiet, fontSize = 12.sp)
+        }
     }
 }

@@ -7,3 +7,5 @@ int main(int argc, char **argv) {
     Header h = {{'D','E','M','O'},1,1,42};
     return inspect_header(&h);
 }
+
+const char *volatile sample_label = "DEMO";

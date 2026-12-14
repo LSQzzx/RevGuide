@@ -25,7 +25,8 @@ internal fun panelFor(op: String) =
         "recall",
         "finish",
         "manual" -> ""
-        "functions" -> "Symbol Tree"
+        "functions" -> "Functions Window"
+        "strings" -> "Defined Strings"
         else -> "Listing"
     }
 
@@ -44,22 +45,35 @@ class Guidance(val desk: Desk) {
         ui.prefs["follow"] = value.toString()
         ui.save()
         if (value) frame?.let { show(it) }
+        else Host.edt { ui.pair.arrange(null) }
     }
 
     fun clear() {
         frame = null
+        Host.edt { ui.pair.arrange(null) }
     }
 
     fun show(f: GuideFrame) {
-        if (f.target.isBlank()) return
         runCatching {
-                val s = f.lesson.step
-                desk.bridge.focus(
-                    f.target,
-                    s.d.args.str("span").toIntOrNull() ?: 1,
-                    if (f.view == "Decompiler") f.lesson.excerpt else "",
-                    f.view,
-                )
+                val points = f.points
+                val primary = points.primaryViews()
+                val code = points.filter { it.view == EvidenceView.CODE && it.view in primary }
+                    .minByOrNull { if (it.priority > 0) it.priority else 3 }
+                val target = code?.function?.takeIf { it.isNotBlank() && it != f.lesson.step.d.at } ?: f.target
+                Host.edt {
+                    if (frame != f) return@edt
+                    if (follow) ui.pair.arrange(f)
+                    val multi = ui.pair.comparing
+                    if (target.isNotBlank() && !(multi && code == null && primary.all { it.isTable })) {
+                        desk.bridge.focus(
+                            target,
+                            f.lesson.step.d.args.str("span").toIntOrNull() ?: 1,
+                            code?.line ?: if (f.view == "Decompiler") f.lesson.excerpt else "",
+                            if (multi || f.view == "Functions Window" || f.view == "Defined Strings") "" else f.view,
+                        )
+                    }
+                    if (follow) ui.arrows.follow(f)
+                }
             }
             .onFailure { ui.status = it.message.orEmpty() }
     }
@@ -75,7 +89,10 @@ class Guidance(val desk: Desk) {
                 else -> s.offsetAddress
             }
         val symbol = s.d.args.str("symbol").ifBlank { desk.bridge.nameAt(target) }
-        return GuideFrame(lesson, phase, target, symbol, panelFor(s.d.op), lesson.evidencePoints())
+        val points = lesson.evidencePoints { number ->
+            if (number - 1 in ctrl.visibleIndices) ctrl.steps.getOrNull(number - 1) else null
+        }
+        return GuideFrame(lesson, phase, target, symbol, panelFor(s.d.op), points)
     }
 
     fun restore(index: Int, move: Boolean = true) {
@@ -91,6 +108,7 @@ class Guidance(val desk: Desk) {
                 describe(it.copy(step = step), "result")
             }
         if (move) frame?.let(::show)
+        else if (follow) Host.edt { ui.pair.arrange(frame) }
     }
 
     private suspend fun linger(ms: Long) {

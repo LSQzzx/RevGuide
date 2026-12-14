@@ -1,6 +1,6 @@
 package rev
 
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.*
 import java.awt.*
 import java.awt.geom.*
 import javax.swing.*
@@ -20,6 +20,7 @@ internal data class EvidenceRoute(
     val color: Color,
     val active: Boolean,
     val direction: Int = 0,
+    val tabCount: Int = 0,
 )
 
 /**
@@ -30,6 +31,22 @@ internal class EvidenceOverlay(private val shell: Shell) : LayerUI<JComponent>()
     internal lateinit var surface: JLayer<JComponent>
         private set
     private val native = NativeEvidence(shell)
+    private val tables = TableEvidence(shell)
+    private val pending = mutableMapOf<EvidenceView, EvidencePoint>()
+    private var pendingFrame: GuideFrame? = null
+    private var clicked: EvidencePoint? = null
+    private var attempts = 0
+    private val settle = Timer(70) { settleView() }
+    internal var preview by mutableStateOf<Peek?>(null)
+        private set
+    private val peekDelay = Timer(250) {
+        pins[hovered]?.let { showPreview(it.point) }
+    }.apply { isRepeats = false }
+
+    internal fun showPreview(point: EvidencePoint) {
+        val pin = pins.values.firstOrNull { it.frame == shell.desk.guide.frame && it.point == point } ?: return
+        preview = Peek(pin.point, pin.from.y, pin.color.rgb)
+    }
     private val pins = linkedMapOf<Any, Pin>()
     private var hovered: Any? = null
     internal var routes = emptyList<EvidenceRoute>()
@@ -42,6 +59,9 @@ internal class EvidenceOverlay(private val shell: Shell) : LayerUI<JComponent>()
         JLayer(view, this).also { surface = it }
 
     fun close() {
+        settle.stop()
+        peekDelay.stop()
+        tables.clear()
         refresh.stop()
         pins.clear()
         native.clear()
@@ -57,8 +77,9 @@ internal class EvidenceOverlay(private val shell: Shell) : LayerUI<JComponent>()
 
     fun removePin(key: Any) {
         pins.remove(key)
-        if (hovered === key) hovered = null
+        if (hovered === key) hover(key, false)
         if (pins.isEmpty()) {
+            preview = null
             refresh.stop()
             native.clear()
             renderedTips.value = emptyList()
@@ -68,33 +89,103 @@ internal class EvidenceOverlay(private val shell: Shell) : LayerUI<JComponent>()
     }
 
     fun hover(key: Any, active: Boolean) {
-        if (active || hovered === key) hovered = if (active) key else null
+        if (!active && hovered !== key || active && hovered === key) return
+        hovered = if (active) key else null
+        preview = null
+        peekDelay.stop()
+        if (active) peekDelay.start()
+    }
+
+    fun follow(frame: GuideFrame) {
+        val primary = frame.points.primaryViews()
+        queue(frame, primary.map { view ->
+            frame.points.filter { it.view == view }.minBy { if (it.priority > 0) it.priority else 3 }
+        }, false)
+    }
+
+    private fun queue(frame: GuideFrame, points: List<EvidencePoint>, manual: Boolean) {
+        pending.clear()
+        pendingFrame = frame
+        clicked = if (manual) points.firstOrNull() else null
+        attempts = 0
+        for (point in points) pending[point.view] = point
+        settle.stop()
+        if (pending.isNotEmpty()) settle.start()
+    }
+
+    // Native models finish loading after the tab is mounted. Never block the EDT or
+    // seek a later step on behalf of an earlier one.
+    private fun settleView() {
+        val frame = pendingFrame
+        if (frame == null || frame != shell.desk.guide.frame || shell.page != "browser" ||
+            (clicked == null && !shell.desk.guide.follow) || ++attempts > 100) {
+            if (attempts > 100 && clicked != null) shell.status = shell.t("missingTarget")
+            pending.clear()
+        } else {
+            pending.entries.removeIf { (_, point) ->
+                if (point.view.isTable) {
+                    val (table, box) = tables.row(point) ?: return@removeIf false
+                    table.scrollRectToVisible(box)
+                } else {
+                    val target = native.locate(frame, point) ?: return@removeIf false
+                    if (clicked != null || target.panel.visibleLayouts.none { it.index == target.index })
+                        target.panel.showIndex(target.index, target.panel.visibleRect.height / 3)
+                }
+                true
+            }
+        }
+        if (pending.isEmpty()) {
+            settle.stop()
+            pendingFrame = null
+            clicked = null
+        }
     }
 
     fun reveal(frame: GuideFrame, point: EvidencePoint) {
         if (frame != shell.desk.guide.frame) return
+        preview = null
+        peekDelay.stop()
+        shell.pair.activate(point.view)
         val target = native.locate(frame, point)
-        if (point.address.isEmpty() && target != null) {
-            target.panel.showIndex(target.index, target.panel.visibleRect.height / 3)
-            return
+        if (point.view == EvidenceView.CODE && target == null && point.function.isNotBlank()) {
+            runCatching { shell.desk.bridge.focus(point.function, 1, point.line, "Decompiler") }
+                .onFailure { shell.status = it.message.orEmpty() }
+        } else if (point.view == EvidenceView.LISTING && !shell.pair.comparing) {
+            runCatching { shell.desk.bridge.focus(point.address, 1, point.line, "Listing") }
+                .onFailure { shell.status = it.message.orEmpty() }
         }
-        val address = point.address.ifEmpty { shell.desk.bridge.lineAddress(frame.lesson.step.d.at, point.line) }
-        if (!address.isNullOrBlank()) {
-            runCatching {
-                shell.desk.bridge.focus(address, 1, point.line,
-                    if (point.address.isEmpty()) "Decompiler" else "Listing")
-            }.onFailure { shell.status = it.message.orEmpty() }
-        } else shell.desk.guide.show(frame)
+        queue(frame, listOf(point), true)
+        settleView()
     }
 
     private fun route(pin: Pin, active: Boolean): EvidenceRoute? {
         if (shell.desk.guide.frame != pin.frame) return null
+        val from = SwingUtilities.convertPoint(shell.right.rightComponent, 0, pin.from.y, surface)
+        shell.hiddenTab(pin.point.view)?.let { tab ->
+            val bounds = tab.tabs.getBoundsAt(tab.index) ?: return null
+            val box = SwingUtilities.convertRectangle(tab.tabs, bounds, surface)
+            val end = Point(box.x + box.width, box.centerY.toInt())
+            val count = pin.frame.points.count { it.view == pin.point.view }
+            return EvidenceRoute(from, end, box, pin.color, active, tabCount = count)
+        }
+        if (pin.point.view.isTable) {
+            val (table, rect) = tables.row(pin.point) ?: return null
+            val clip = table.visibleRect
+            val box = SwingUtilities.convertRectangle(table, rect, surface)
+            if (clip.intersects(rect)) {
+                val end = Point(box.x + box.width, box.centerY.toInt())
+                return EvidenceRoute(from, end, box, pin.color, active)
+            }
+            val view = SwingUtilities.convertRectangle(table, clip, surface)
+            val up = rect.y < clip.y
+            val end = Point(view.x + view.width - 22, if (up) view.y + 6 else view.y + view.height - 6)
+            return EvidenceRoute(from, end, null, pin.color, active, if (up) -1 else 1)
+        }
         val target = native.locate(pin.frame, pin.point) ?: return null
         val panel = target.panel
         if (SwingUtilities.getWindowAncestor(panel) !== shell.frame) return null
         val view = SwingUtilities.convertRectangle(panel, panel.visibleRect, surface)
         if (view.width < 36 || view.height < 24) return null
-        val from = SwingUtilities.convertPoint(shell.right.rightComponent, 0, pin.from.y, surface)
         val rows = panel.visibleLayouts
         if (rows.isEmpty()) return null
         val row = rows.firstOrNull { it.index == target.index }
@@ -193,6 +284,15 @@ internal class EvidenceOverlay(private val shell: Shell) : LayerUI<JComponent>()
                 pen.fill(transform.createTransformedShape(arrow))
                 val b = r.box ?: continue
                 pen.drawRoundRect(b.x, b.y, b.width, b.height, 8, 8)
+                if (r.tabCount > 0) {
+                    val text = r.tabCount.toString()
+                    pen.font = pen.font.deriveFont(Font.BOLD, 11f)
+                    val w = max(16, pen.fontMetrics.stringWidth(text) + 8)
+                    pen.fillRoundRect(b.x, b.y, w, 16, 12, 12)
+                    pen.color = Color.WHITE
+                    pen.drawString(text, b.x + (w - pen.fontMetrics.stringWidth(text)) / 2, b.y + 12)
+                    pen.color = r.color
+                }
                 pen.composite = AlphaComposite.SrcOver.derive(strength * .11f)
                 pen.fillRoundRect(b.x, b.y, b.width, b.height, 8, 8)
             }

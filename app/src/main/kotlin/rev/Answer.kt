@@ -112,14 +112,19 @@ internal fun answerParts(
 }
 
 // Add the jump affordance after Markdown styling, then move subsequent glyph ranges with it.
-internal fun decorateSteps(base: AnnotatedString, spans: List<Mention>): Pair<AnnotatedString, List<Mention>> {
-    if (spans.none { it.step != null }) return base to spans
+internal fun decorateSteps(
+    base: AnnotatedString,
+    spans: List<Mention>,
+    icons: Map<Int, String> = emptyMap(),
+): Pair<AnnotatedString, List<Mention>> {
+    if (icons.isEmpty() && spans.none { it.step != null }) return base to spans
     val shifted = mutableListOf<Mention>()
     val decorated = buildAnnotatedString {
         var last = 0
         for (m in spans.sortedBy { it.range.first }) {
             append(base.subSequence(last, m.range.first))
             val start = length
+            m.point?.let { icons[it] }?.let { append(it + "\u202f") }
             last = m.range.last + 1
             val citation = base.subSequence(m.range.first, last)
             if (m.step != null && citation.text.startsWith("[")) {
