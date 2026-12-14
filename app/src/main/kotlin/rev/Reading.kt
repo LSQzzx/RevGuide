@@ -103,16 +103,28 @@ internal fun Shell.reportHeading(text: String) {
 }
 
 @Composable
-internal fun rememberReportParts(text: String) = remember(text) { reportParts(text) }
+internal fun rememberAnswer(
+    text: String,
+    steps: Set<Int> = emptySet(),
+    frame: GuideFrame? = null,
+    includeMissing: Set<Int> = emptySet(),
+    preserveNotes: Boolean = true,
+) = remember(text, steps, frame, includeMissing, preserveNotes) {
+    answerParts(text, steps, frame?.points.orEmpty(), includeMissing, preserveNotes)
+}
 
-// The report emits individual lazy items. Smaller reading surfaces use the same blocks
-// inside their existing scroll owner, without nesting another vertical scrollable.
 @Composable
-internal fun Shell.reportBody(text: String) {
-    val parts = rememberReportParts(text)
+internal fun Shell.reportBody(
+    text: String,
+    steps: Set<Int> = emptySet(),
+    frame: GuideFrame? = null,
+    includeMissing: Set<Int> = emptySet(),
+    preserveNotes: Boolean = true,
+) {
+    val parts = rememberAnswer(text, steps, frame, includeMissing, preserveNotes)
     if (parts.isEmpty()) return
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(readingGap)) {
-        parts.forEach { reportPart(it) }
+        parts.forEach { reportPart(it, frame) }
     }
 }
 
@@ -150,31 +162,35 @@ fun Shell.reportSnippet(title: String, body: String) {
 }
 
 @Composable
-internal fun Shell.reportPart(part: ReportPart) {
-    when (part) {
-        is ReportPart.Paragraph ->
-            if (part.heading) reportHeading(part.value)
-            else SelectionContainer {
-                Text(inlineText(part.value), fontSize = 15.sp, lineHeight = 27.sp)
-            }
+internal fun Shell.reportPart(answer: AnswerPart, frame: GuideFrame? = null) {
+    when (val part = answer.part) {
+        is ReportPart.Paragraph -> answerText(
+            part.value, answer.mentions, frame,
+            if (part.heading) readingHeadingStyle else TextStyle(fontSize = 15.sp, lineHeight = 27.sp),
+            if (part.heading) Modifier.padding(top = 12.dp) else Modifier,
+        )
         is ReportPart.Snippet -> reportSnippet(part.language.ifBlank { t("toolRaw") }, part.code)
         is ReportPart.Grid -> {
             val cols = part.rows.maxOf { it.size }.coerceAtLeast(1)
+            val starts = remember(part) { part.rows.runningFold(0) { n, row -> n + row.size } }
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val width = maxOf(maxWidth, cols * 105.dp)
                 Column(Modifier.horizontalScroll(rememberScrollState())) {
                     part.rows.forEachIndexed { idx, values ->
                         Row(Modifier.width(width).padding(vertical = 11.dp)) {
                             for (n in 0 until cols) Box(Modifier.weight(1f).padding(end = 10.dp)) {
-                                SelectionContainer {
-                                    Text(
-                                        inlineText(values.getOrNull(n).orEmpty()),
+                                val cell = starts[idx] + n
+                                answerText(
+                                    values.getOrNull(n).orEmpty(),
+                                    if (n in values.indices) answer.mentions.filter { it.cell == cell } else emptyList(),
+                                    frame,
+                                    TextStyle(
                                         color = if (idx == 0) quiet else fg,
                                         fontSize = 14.sp,
-                                        fontWeight =
-                                            if (idx == 0) FontWeight.Medium else FontWeight.Normal,
-                                    )
-                                }
+                                        lineHeight = 23.sp,
+                                        fontWeight = if (idx == 0) FontWeight.Medium else FontWeight.Normal,
+                                    ),
+                                )
                             }
                         }
                         Divider(color = line)

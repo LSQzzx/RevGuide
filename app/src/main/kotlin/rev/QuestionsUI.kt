@@ -157,7 +157,12 @@ fun Shell.sideConversation(thread: QuestionThread) {
             } else if (index < history.size) {
                 val turn = history[index]
                 questionBubble(turn.question)
-                reportBody(turn.answer)
+                val steps = thread.step.refs.filter { it - 1 in desk.ctrl.visibleIndices }.toSet()
+                val frame = desk.guide.frame?.takeIf {
+                    page == "browser" && showArrows && desk.chat.pinned === thread &&
+                        it.lesson.number == thread.index + 1 && it.lesson.step == thread.step
+                }
+                reportBody(turn.answer, steps, frame, preserveNotes = false)
                 copyButton(turn.answer)
             } else if (busy) {
                 questionBubble(thread.sending)

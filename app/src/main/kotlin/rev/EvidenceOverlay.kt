@@ -10,6 +10,8 @@ private data class Pin(
     val frame: GuideFrame, val point: EvidencePoint, val from: Point, val color: Color,
 )
 
+internal data class Tip(val x: Int, val y: Int, val rgb: Int, val active: Boolean)
+
 internal data class EvidenceRoute(
     val from: Point,
     val end: Point,
@@ -26,8 +28,8 @@ internal class EvidenceOverlay(private val shell: Shell) : JComponent() {
     private var hovered: Any? = null
     internal var routes = emptyList<EvidenceRoute>()
         private set
-    private val visiblePins = mutableStateOf(emptySet<Any>())
-    fun connected(key: Any) = key in visiblePins.value
+    private val renderedTips = mutableStateOf(emptyList<Tip>())
+    internal val tips get() = renderedTips.value
     private val refresh = Timer(40) { updateRoutes() }
 
     override fun contains(x: Int, y: Int) = false
@@ -57,7 +59,7 @@ internal class EvidenceOverlay(private val shell: Shell) : JComponent() {
         if (pins.isEmpty()) {
             refresh.stop()
             native.clear()
-            visiblePins.value = emptySet()
+            renderedTips.value = emptyList()
             routes = emptyList()
             repaint()
         }
@@ -68,7 +70,7 @@ internal class EvidenceOverlay(private val shell: Shell) : JComponent() {
     }
 
     fun reveal(frame: GuideFrame, point: EvidencePoint) {
-        if (frame !== shell.desk.guide.frame) return
+        if (frame != shell.desk.guide.frame) return
         val target = native.locate(frame, point)
         if (point.address.isEmpty() && target != null) {
             target.panel.showIndex(target.index, target.panel.visibleRect.height / 3)
@@ -84,13 +86,13 @@ internal class EvidenceOverlay(private val shell: Shell) : JComponent() {
     }
 
     private fun route(pin: Pin, active: Boolean): EvidenceRoute? {
-        if (shell.desk.guide.frame !== pin.frame) return null
+        if (shell.desk.guide.frame != pin.frame) return null
         val target = native.locate(pin.frame, pin.point) ?: return null
         val panel = target.panel
         if (SwingUtilities.getWindowAncestor(panel) !== shell.frame) return null
         val view = SwingUtilities.convertRectangle(panel, panel.visibleRect, this)
         if (view.width < 36 || view.height < 24) return null
-        val from = SwingUtilities.convertPoint(shell.right.rightComponent, pin.from, this)
+        val from = SwingUtilities.convertPoint(shell.right.rightComponent, 0, pin.from.y, this)
         val rows = panel.visibleLayouts
         if (rows.isEmpty()) return null
         val row = rows.firstOrNull { it.index == target.index }
@@ -118,14 +120,14 @@ internal class EvidenceOverlay(private val shell: Shell) : JComponent() {
         check(SwingUtilities.isEventDispatchThread())
         val pane = parent ?: return
         if (width != pane.width || height != pane.height) setBounds(0, 0, pane.width, pane.height)
-        val connected = mutableSetOf<Any>()
+        val connected = mutableListOf<Tip>()
         val lanes = mutableMapOf<Int, Int>()
         val next =
-            if (shell.page != "browser" || !shell.agentOpen || !shell.showArrows || shell.desk.chat.pinned != null ||
+            if (shell.page != "browser" || !shell.agentOpen || !shell.showArrows ||
                 shell.desk.history.preview >= 0 || !isShowing) emptyList()
             else pins.entries.sortedBy { it.value.from.y }.mapNotNull { (key, pin) ->
                 val path = route(pin, hovered === key) ?: return@mapNotNull null
-                connected.add(key)
+                connected.add(Tip(pin.from.x, pin.from.y, pin.color.rgb, hovered === key))
                 // Stagger tips along the edge when several rows are beyond the same viewport.
                 if (path.direction != 0) {
                     val lane = lanes.getOrDefault(path.direction, 0)
@@ -134,7 +136,7 @@ internal class EvidenceOverlay(private val shell: Shell) : JComponent() {
                 }
                 path
             }.sortedBy { it.active }
-        visiblePins.value = connected
+        renderedTips.value = connected
         if (next != routes) {
             routes = next
             repaint()

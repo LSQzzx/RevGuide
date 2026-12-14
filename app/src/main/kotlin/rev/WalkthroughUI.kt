@@ -135,12 +135,21 @@ fun Shell.lessonPanel() {
     val d = s.d
     val i = l.number - 1
     val pending = f.phase == "inspecting"
+    val steps = s.refs.filter { it in 1..i && it - 1 in ctrl.visibleIndices }.toSet()
+    val why = l.why.ifBlank { l.prior }
+    val linked = !pending && f.points.isNotEmpty() && page == "browser" &&
+        showArrows && desk.chat.pinned == null
+    val reviewSteps = l.review?.let { Step(it, "").evidenceIds }.orEmpty()
+    val cited = steps + reviewSteps.filter { it in 1..i && it - 1 in ctrl.visibleIndices }
+    val unplaced = remember(steps, l) {
+        steps - citedSteps(l.conclusion, steps) - citedSteps(why, steps) - citedSteps(l.next, steps)
+    }
     if (ctrl.running) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp), color = accent)
     if (pending) {
         Text(t(f.phase) + "  ·  " + t(d.op), color = accent, fontSize = 13.sp)
         reportHeading(d.objective)
         toolCard(s, f.symbol, true)
-        reportBody(hint(d))
+        reportBody(hint(d), steps)
     } else {
         stepAnchor(
             s,
@@ -157,18 +166,21 @@ fun Shell.lessonPanel() {
                 },
         )
     }
-    val linked = !pending && f.points.isNotEmpty() && page == "browser" && showArrows
-    if (linked) evidenceLinks(f)
     if (d.op == "finish") {
         if (!pending) {
-            reportBody(l.conclusion)
+            reportBody(l.conclusion, steps, includeMissing = steps)
             TextButton({ goto("report") }) { Text(t("openReport"), color = accent) }
         }
     } else {
-        val why = l.why.ifBlank { l.prior }
+        if (!pending && (l.conclusion.isNotBlank() || linked)) {
+            reportBody(
+                l.conclusion, cited, if (linked) f else null,
+                if (why.isBlank()) unplaced else emptySet(),
+            )
+        }
         if (why.isNotBlank()) {
             reportHeading(t("whyThis"))
-            reportBody(why)
+            reportBody(why, steps, includeMissing = unplaced)
         }
         if (!pending) {
             val tool = remember(s, zh, f.symbol, sample) { toolDetails(s, sample, f.symbol, zh) }
@@ -192,11 +204,8 @@ fun Shell.lessonPanel() {
                 val title = if (expanded) t("toolRaw") else f.symbol.ifBlank { t(d.op) }
                 reportSnippet(title, output)
             }
-            if (expanded && l.prior.isNotBlank() && l.prior != why) reportBody(l.prior)
-            if (l.conclusion.isNotBlank()) {
-                reportHeading(t("meaning"))
-                reportBody(l.conclusion)
-            } else if (d.op !in listOf("manual", "import"))
+            if (expanded && l.prior.isNotBlank() && l.prior != why) reportBody(l.prior, steps)
+            if (l.conclusion.isBlank() && d.op !in listOf("manual", "import"))
                 Text(
                     t(if (ctrl.running) "awaitingReview" else "reviewLater"),
                     fontSize = 13.sp,
@@ -210,12 +219,8 @@ fun Shell.lessonPanel() {
                 (s.openCheck == null || ctrl.review == null || !desk.history.live)
         ) {
             reportHeading(t("nextAim"))
-            reportBody(l.next)
+            reportBody(l.next, steps)
         }
-        val links = s.refs.map { it - 1 }.filter { it in ctrl.visibleIndices }
-        if (links.isNotEmpty()) {
-            Text(t("sourceSteps"), fontSize = 13.sp, color = quiet)
-            referencesFor(links, i)
-        } else askButton(i)
+        askButton(i)
     }
 }

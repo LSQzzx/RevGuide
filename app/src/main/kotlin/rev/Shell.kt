@@ -374,7 +374,12 @@ class Shell(val host: Host, val home: File, val prefs: Properties) {
             }
         bottom = split("bottom", stage, compose { timeline() }, true)
         right = split("right", bottom, compose {
-            CompositionLocalProvider(LocalArrows provides arrows) { controls() }
+            CompositionLocalProvider(LocalArrows provides arrows) {
+                Box(Modifier.fillMaxSize()) {
+                    controls()
+                    arrows.leaders(Modifier.matchParentSize())
+                }
+            }
         })
         left = split("left", compose { navigation() }, right)
         bottom.minimumSize = Dimension(370, 0)

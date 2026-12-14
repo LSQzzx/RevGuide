@@ -190,3 +190,42 @@ private fun Shell.checkReviewInput(index: Int) {
         Host.edt { track.close() }
     }
 }
+
+/** Exercise the actual Compose link hit targets in a throwaway reader, using the fixture workspace. */
+@OptIn(ExperimentalComposeUiApi::class)
+internal fun Shell.clickFirstPhrase(text: String, guide: GuideFrame? = null) {
+    Host.edt {
+        val surface = ImageComposeScene(265, 110, Density(1f), LayoutDirection.Ltr, Dispatchers.Unconfined) {
+            reportBody(text, setOf(1), guide, preserveNotes = false)
+        }
+        try {
+            var time = 0L
+            fun draw() = surface.render(time.also { time += 24_000_000L }).close()
+            repeat(5) { draw() }
+            for (event in listOf(PointerEventType.Move, PointerEventType.Press, PointerEventType.Release)) {
+                surface.sendPointerEvent(
+                    event, Offset(8f, 13f),
+                    type = PointerType.Mouse,
+                    buttons = PointerButtons(isPrimaryPressed = event == PointerEventType.Press),
+                    button = if (event == PointerEventType.Move) null else PointerButton.Primary,
+                )
+                draw()
+            }
+            repeat(3) { draw() }
+        } finally {
+            surface.close()
+        }
+    }
+}
+
+internal fun Shell.checkInlineHistory() {
+    check(desk.history.index != 0)
+    clickFirstPhrase("[第 1 步导入的样本](#step-1)里，函数会检查标记。")
+    runBlocking {
+        withTimeout(10000) {
+            while (desk.busy || desk.history.index != 0) delay(25)
+        }
+    }
+    check(!desk.history.live && page == "browser")
+    println("INLINE STEP LINK OK")
+}
