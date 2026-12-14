@@ -8,7 +8,7 @@ import androidx.compose.material.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.*
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.*
 import androidx.compose.ui.text.style.TextOverflow
@@ -18,6 +18,7 @@ import java.io.File
 import java.nio.file.Files
 import java.security.MessageDigest
 import javax.swing.JOptionPane
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.*
 
@@ -311,7 +312,6 @@ fun Shell.timeline() {
 }
 
 @Composable
-@OptIn(ExperimentalComposeUiApi::class)
 private fun Shell.timelineBar(
     visible: List<Int>,
     position: Int,
@@ -322,21 +322,11 @@ private fun Shell.timelineBar(
     val ctrl = desk.ctrl
     val scroll = rememberScrollState()
     val density = LocalDensity.current
-    var hover by remember(visible, desk.current) { mutableStateOf<Pair<Int, Float>?>(null) }
-    var bubble by remember(visible, desk.current) { mutableStateOf<Pair<Int, Float>?>(null) }
-    var overBubble by remember(visible, desk.current) { mutableStateOf(false) }
-    LaunchedEffect(hover, overBubble, scroll.value) {
-        val at = hover
-        if (at != null) {
-            delay(120)
-            bubble = at
-        } else if (!overBubble) {
-            delay(280)
-            bubble = null
-        }
-    }
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         val width = maxWidth
+        var hover by remember(visible, desk.current, ctrl.session, scroll.value, width) {
+            mutableStateOf<Pair<Int, Float>?>(null)
+        }
         val long = visible.size > 1 && (visible.size - 1) * 18f + 20 > width.value
         val track =
             if (long) minOf((20 + 24f * visible.lastIndex).dp, with(density) { 240000.toDp() })
@@ -462,58 +452,36 @@ private fun Shell.timelineBar(
                 )
             }
         }
-        val tip = bubble
-        if (tip != null && tip.first in visible) {
-            val s = ctrl.steps.getOrNull(tip.first) ?: return@BoxWithConstraints
-            val w = minOf(310.dp, width)
-            val left =
-                (with(density) { (tip.second - scroll.value).toDp() } - w / 2).coerceIn(
-                    0.dp,
-                    width - w,
-                )
-            Row(
-                Modifier.offset(x = left)
-                    .width(w)
-                    .height(48.dp)
-                    .onPointerEvent(PointerEventType.Enter) { overBubble = true }
-                    .onPointerEvent(PointerEventType.Exit) { overBubble = false }
-                    .background(fg, RoundedCornerShape(11.dp))
-                    .padding(horizontal = 11.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(7.dp),
-            ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                    Text(
-                        "#${tip.first+1}   " + stepTitle(s),
-                        fontWeight = FontWeight.Medium,
-                        fontSize = 13.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        color = bg,
-                        lineHeight = 19.sp,
-                    )
-                    Text(
-                        s.offsetAddress.ifBlank { t(s.displayOp) },
-                        color = bg.copy(.78f),
-                        fontSize = 11.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        lineHeight = 16.sp,
-                    )
-                }
-                Row(
-                    Modifier.clickable {
-                            desk.chat.open(tip.first)
-                            bubble = null
-                            overBubble = false
+        // Delay only appearance. Leaving a node disposes the title and cancels any pending show.
+        val tip = hover ?: return@BoxWithConstraints
+        val step = ctrl.steps.getOrNull(tip.first) ?: return@BoxWithConstraints
+        var ready by remember(tip) { mutableStateOf(false) }
+        LaunchedEffect(tip) {
+            delay(120)
+            ready = true
+        }
+        if (ready) {
+            Text(
+                "#${tip.first + 1}   " + stepTitle(step),
+                modifier = Modifier
+                    .layout { measurable, constraints ->
+                        val title = measurable.measure(constraints)
+                        val x = (tip.second - scroll.value - title.width / 2f).roundToInt()
+                        val y = constraints.maxHeight / 2 + 3.dp.roundToPx() - title.height
+                        layout(constraints.maxWidth, constraints.maxHeight) {
+                            title.place(x.coerceIn(0, constraints.maxWidth - title.width), y.coerceAtLeast(0))
                         }
-                        .padding(4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Glyph("bubble", 16, bg)
-                    Text(t("askHere"), Modifier.padding(start = 5.dp), color = bg, fontSize = 12.sp)
-                }
-            }
+                    }
+                    .widthIn(max = 310.dp)
+                    .background(fg, RoundedCornerShape(8.dp))
+                    .padding(horizontal = 11.dp, vertical = 6.dp),
+                color = bg,
+                fontWeight = FontWeight.Medium,
+                fontSize = 13.sp,
+                lineHeight = 19.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

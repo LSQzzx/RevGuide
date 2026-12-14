@@ -54,3 +54,5 @@
 - v1.5.2 · Keep the sidebar, header, guide, timeline and assistant clickable while evidence arrows are visible. Arrow painting now stays inside the native browser.
 
 - v1.6.0 · Added an automatic two-view comparison for native Decompiler, Listing, Defined Strings and Functions evidence. Other views stay accessible from the answer and native tabs. Hover previews show the original citation.
+
+- v1.6.1 · Show a compact title over a timeline dot. Moving off the dot immediately removes it. Step questions remain available in the assistant and report.

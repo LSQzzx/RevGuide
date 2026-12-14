@@ -132,3 +132,9 @@ The source-built demo contains the literal DEMO. A deterministic review cites na
 All 56 JUnit tests passed with the staged build. Desktop checks included all fixture formats, keyboard input, cross-view arrows, branch isolation and a cold restart. The previews use deterministic responses. No remote model was used to rate the importance of the steps. A provider that omits cross-step sources cannot show evidence it did not cite.
 
 The standalone smoke and read-only packaged image checks passed. The release build reopened the original project. After reconnecting desktop automation, the previous history step, code location and decompiler line matched. Session, step, branch, question, pending and usage rows matched their pre-upgrade digest.
+
+## v1.6.1
+
+All 57 JUnit tests passed. At both 1x and 2x scale, a move outside a dot cleared hover even inside the track. Moving through gaps did not change the selection, and clicking between dots still committed the nearest step. In the desktop test the pointer moved from a visible title's dot directly to the title area. The first frame after that event no longer contained the title background and no question was pinned. The separate step question button still opened the correct thread. The standalone smoke run and full desktop suite with restart passed.
+
+The packaged application passed the same hover and side question tests from the read-only DMG. The development app was restarted normally and returned to the original workspace, historical step and program location. The session, step, branch, question, usage and pending rows matched the pre-upgrade digest.
