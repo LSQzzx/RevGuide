@@ -175,7 +175,7 @@ internal fun Shell.reportPart(answer: AnswerPart, frame: GuideFrame? = null) {
             val starts = remember(part) { part.rows.runningFold(0) { n, row -> n + row.size } }
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val width = maxOf(maxWidth, cols * 105.dp)
-                Column(Modifier.horizontalScroll(rememberScrollState())) {
+                Column(Modifier.panelHorizontal(rememberScrollState())) {
                     part.rows.forEachIndexed { idx, values ->
                         Row(Modifier.width(width).padding(vertical = 11.dp)) {
                             for (n in 0 until cols) Box(Modifier.weight(1f).padding(end = 10.dp)) {

@@ -303,3 +303,6 @@ pairOff|Automatic two-view layout · click to restore|自动双栏已开启，�
 pairOn|Enable automatic two-view layout|开启自动双栏
 missingTarget|Target unavailable in this view. Check the current filter and program.|当前视图中找不到该目标，请检查筛选条件和程序版本。
 peekTarget|Click the highlighted phrase to locate|点击彩色词语定位
+pairFollow|Auto split on · Enable Follow to switch views|自动双栏已开启 · 打开跟随后生效
+pairSingle|Auto split on · This step needs fewer than two views|自动双栏已开启 · 本步无需对照两个视图
+pairCustom|Auto split on · Keeping the current layout|自动双栏已开启 · 保留当前布局

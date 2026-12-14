@@ -26,6 +26,7 @@ internal fun Shell.checkEvidenceArrows(capture: (String) -> Unit) {
     check(original.points.size == 3)
     awaitRoutes("decompiler") { it.size == 3 && it.any { route -> route.box != null } }
     measureMotion()
+    checkButtonHints()
     capture("Arrows")
     val field = Host.edt { codeScroll.fields("Decompiler").first { it.isShowing } }
     val position = Host.edt { field.viewerPosition }

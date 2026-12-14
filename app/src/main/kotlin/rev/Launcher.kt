@@ -73,6 +73,7 @@ class Launcher : GhidraLaunchable {
                     check(desk.ctrl.steps.lesson(ci)?.evidencePoints()?.size == 3)
                     println("POINTS RESTART OK")
                     desk.history.seek(desk.ctrl.visibleIndices.last())
+                    shell.profileWheel()
                     shell.checkMountedReport()
                     shell.checkInlineHistory()
                     shell.checkTimelineMode()

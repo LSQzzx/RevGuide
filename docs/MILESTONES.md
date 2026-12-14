@@ -57,3 +57,5 @@
 - v1.6.1 · Verify that timeline titles disappear when crossing gaps or entering the title area. Keep the entire track usable for clicks and scrubbing.
 
 - v1.7.0 · Measure sidebar motion and native layout events on a compiled fixture. Exercise rapid reversals, evidence paths, two-view focus, report ranges and switching between live and historical programs.
+
+- v1.7.1 · Check mounted guide and header hints, multi-display placement, fractional panel input and the report, assistant and native Listing render paths.

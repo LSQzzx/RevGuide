@@ -4,6 +4,20 @@ import org.junit.jupiter.api.Test
 
 class WorkspaceMotionTest {
     @Test
+    fun hintStaysAboveItsButtonAndInsideTheScreen() {
+        val screen = java.awt.Rectangle(-1200, 20, 1100, 800)
+        for (x in listOf(-1200, -650, -130)) {
+            val button = java.awt.Rectangle(x, 80, 30, 30)
+            val size = java.awt.Dimension(200, 25)
+            val hint = hintBounds(button, size, screen)
+            check(screen.contains(hint) && hint.maxY < button.y)
+            button.y = screen.y + 10
+            val edge = hintBounds(button, size, screen)
+            check(screen.contains(edge) && !edge.intersects(button))
+        }
+    }
+
+    @Test
     fun reportUsesCompletionAndVisibleStepIds() {
         val filtered = listOf(0, 4, 8, 20, 27)
         check(reportRange(filtered, 4, true) == filtered)

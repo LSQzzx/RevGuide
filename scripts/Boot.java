@@ -18,6 +18,8 @@ public class Boot {
         }
         // Swing and Compose must publish the same frame during native split transitions.
         System.setProperty("compose.swing.render.on.graphics", "true");
+        // SkiaSwingLayer otherwise waits for Metal and reads GPU pixels back for every Swing paint.
+        if (System.getProperty("skiko.renderApi") == null) System.setProperty("skiko.renderApi", "SOFTWARE");
         var layout = GhidraLauncher.initializeGhidraEnvironment();
         var loader = (GhidraClassLoader)ClassLoader.getSystemClassLoader();
         for (var jar : new File(base,"lib").listFiles()) {
