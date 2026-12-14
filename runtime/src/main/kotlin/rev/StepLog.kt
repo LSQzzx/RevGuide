@@ -74,6 +74,14 @@ class StepLog {
         if ("evidence" in args)
             args["evidence"] =
                 JsonArray(s.evidenceIds.mapNotNull(convert).distinct().map(::JsonPrimitive))
+        (args["points"] as? JsonArray)?.let { points ->
+            args["points"] = JsonArray(points.mapNotNull { raw ->
+                val point = raw as? JsonObject ?: return@mapNotNull null
+                if ("source" !in point) return@mapNotNull point
+                val n = point["source"].plain()?.toIntOrNull()?.let(convert) ?: return@mapNotNull null
+                JsonObject(point + ("source" to JsonPrimitive(n)))
+            })
+        }
         for (key in listOf("reviewOf", "source")) {
             val number = args[key].plain()?.toIntOrNull() ?: continue
             val translated = convert(number)

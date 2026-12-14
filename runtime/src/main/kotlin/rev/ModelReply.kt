@@ -101,7 +101,14 @@ internal fun decodeAction(json: JsonObject): JsonObject {
         val quote = (point["quote"] as? JsonPrimitive)?.takeIf { it.isString }?.content
         val note = (point["note"] as? JsonPrimitive)?.takeIf { it.isString }?.content
         if (quote.isNullOrBlank() || note.isNullOrBlank()) return@mapNotNull null
-        buildJsonObject { put("quote", quote); put("note", note) }
+        val source = point["source"].plain()?.toIntOrNull()
+        if ("source" in point && (source == null || source < 1)) return@mapNotNull null
+        buildJsonObject {
+            put("quote", quote)
+            put("note", note)
+            if (source != null) put("source", source)
+            point["priority"].plain()?.toIntOrNull()?.takeIf { it in 1..2 }?.let { put("priority", it) }
+        }
     }
     return JsonObject(args - "points" + if (points.isEmpty()) emptyMap() else mapOf("points" to JsonArray(points)))
 }
