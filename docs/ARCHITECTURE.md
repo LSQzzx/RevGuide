@@ -69,3 +69,11 @@ Each mounted Compose pin registers its clipped bounds in logical units. A paint-
 ### Inline evidence and step links
 
 The model uses an exact phrase from the finding as the note for each verified quote. Answer.kt maps the formatted text to distinct ranges within each paragraph and table cell. It validates step destinations against the visible citations and accounts for inserted jump icons when computing subsequent ranges. The reader uses Compose link annotations and measures the first visible glyph of a phrase after layout. A short Compose line connects it to the Swing curve at the panel boundary. Selection, ordinary text and fenced code keep their own behavior. Side replies can reuse the active step's points without appending unrelated notes. Replay can reconstruct an equal guide frame with a new object identity.
+
+### Native two-view comparison
+
+An optional point source identifies the earlier visible result whose row or line contains the quote. The source must occur in the decision's evidence set and pass the current session's visibility check. Missing sources default to the step under review. StepLog translates nested sources when projecting storage IDs to playback IDs. The originating operation determines the native provider. Priorities 1 and 2 choose distinct providers, and citation order breaks ties.
+
+ViewPair snapshots the Ghidra window manager layout on the EDT. It uses two native tab groups for comparison, saves the primary provider as the native focus target and keeps alternatives behind the secondary tab. The CodeBrowser template uses the installed DefinedStringsPlugin owner. The original layout is restored when comparison ends unless manual dock changes are detected. Incompatible or customized arrangements are left in place. Hover previews stay within the assistant Compose panel. The existing browser-only LayerUI handles code, table and hidden-tab arrows.
+
+Table lookups validate the current program, invalidate row indices on model updates and translate model rows through the current sort/filter. Deferred scrolling yields to Swing while providers load and is cancelled when the step changes. A missing or filtered target never causes a filter reset or a jump to another history step.

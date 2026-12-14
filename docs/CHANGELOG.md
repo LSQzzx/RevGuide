@@ -52,3 +52,5 @@
 - v1.5.1 · Replaced separate point rows and step chips with clickable phrases in the answer. Arrows follow formatted text across line wraps. History links work in paragraphs and tables and remain inline in Markdown.
 
 - v1.5.2 · Keep the sidebar, header, guide, timeline and assistant clickable while evidence arrows are visible. Arrow painting now stays inside the native browser.
+
+- v1.6.0 · Added an automatic two-view comparison for native Decompiler, Listing, Defined Strings and Functions evidence. Other views stay accessible from the answer and native tabs. Hover previews show the original citation.

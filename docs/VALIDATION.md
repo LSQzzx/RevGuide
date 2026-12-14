@@ -124,3 +124,11 @@ A temporary JDK 21 diagnostic in the isolated source-built demo compared the eff
 Early keyboard runs had no macOS focus owner, so the isolated keyboard test now requests foreground activation once. A concurrent rebuild invalidated an intermediate smoke JVM's open JAR. Tests were repeated on a stable build.
 
 All 53 JUnit tests passed, as did standalone smoke, scripts/check with keyboard and restart checks, and the read-only DMG run. After a normal restart of the affected desktop app, a mouse click on Previous restored the original historical step. With evidence visible, mouse clicks switched assistant tabs and navigation pages, hid and restored arrows, and collapsed and expanded the timeline. An additional attempt to click Next had no available window in desktop automation. The subsequent state check still showed the original step with evidence enabled. The session, step, branch, question, usage and pending rows matched their pre-restart digest.
+
+## v1.6.0
+
+The source-built demo contains the literal DEMO. A deterministic review cites native decompiler output, a Defined Strings row and a Listing instruction. The mounted regression waits for exactly two selected views, two visible targets and a third link to a tab. It exercises inline tab switching in both directions, a non-navigating preview, restoring and re-enabling automatic comparison, Functions with Strings, and reversed priority order. Ghidra initially restored focus to Listing after the new tab appeared. Saving the primary provider as the focus target fixed this race. The test checks a stable interval and preserves session and step.
+
+All 56 JUnit tests passed with the staged build. Desktop checks included all fixture formats, keyboard input, cross-view arrows, branch isolation and a cold restart. The previews use deterministic responses. No remote model was used to rate the importance of the steps. A provider that omits cross-step sources cannot show evidence it did not cite.
+
+The standalone smoke and read-only packaged image checks passed. The release build reopened the original project. After reconnecting desktop automation, the previous history step, code location and decompiler line matched. Session, step, branch, question, pending and usage rows matched their pre-upgrade digest.

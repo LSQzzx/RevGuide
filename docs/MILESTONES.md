@@ -51,3 +51,5 @@
 - v1.5.1 · Verify inline evidence positioning and history navigation from text links, including restored sessions, Markdown tables, narrow sidebars and both color modes.
 
 - v1.5.2 · Isolate evidence painting from the five Compose surfaces. Verify Swing hit testing, non-overlap and routing after replay, theme switches and toggling arrows.
+
+- v1.6.0 · Resolve verified sources across steps, compare at most two native views, preview inline references and switch secondary tabs without advancing history.
