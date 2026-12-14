@@ -30,6 +30,7 @@ internal class NativeEvidence(private val ui: Shell) {
         val host = ui.host
         val program = host.active ?: return null
         if (program.isClosed || host.manager.currentProgram !== program) return null
+        if (point.view.isTable) return null
         if (point.address.isNotEmpty()) {
             val listing = host.tool.getService(CodeViewerService::class.java)?.listingPanel ?: return null
             if (listing.program !== program || !listing.fieldPanel.isShowing) return null
@@ -42,7 +43,7 @@ internal class NativeEvidence(private val ui: Shell) {
             as? DecompilerPanel ?: return null
         val data = panel.controller.decompileData ?: return null
         val function = data.function ?: return null
-        val at = program.addressFactory.getAddress(frame.lesson.step.d.at.removePrefix("0x")) ?: return null
+        val at = program.addressFactory.getAddress(point.function.ifBlank { frame.lesson.step.d.at }.removePrefix("0x")) ?: return null
         if (data.program !== program || !function.body.contains(at)) return null
         if (source !== data || step !== frame) {
             // Native wrapping can change the pixel rectangles without changing line indices.

@@ -42,6 +42,9 @@ public final class Host extends DefaultProjectManager {
                 var node = nodes.next();
                 switch(node.getAttributeValue("NAME")) {
                     case "Console", "Program Tree", "DataTypes Provider" -> node.setAttribute("ACTIVE","false");
+                    // The stock template still uses the old plugin owner. Match the real
+                    // 12.1.2 provider so Strings stays docked instead of opening a new frame.
+                    case "Defined Strings" -> node.setAttribute("OWNER", "DefinedStringsPlugin");
                     case "Listing" -> {
                         var pane = node.getParentElement();
                         listing = pane;

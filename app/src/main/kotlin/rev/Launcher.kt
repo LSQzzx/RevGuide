@@ -347,6 +347,7 @@ class Launcher : GhidraLaunchable {
                     }
                     println("SESSION & GRAPH OK")
                     shell.checkEvidenceArrows(::capture)
+                    shell.checkViewPair(::capture)
                     shell.checkReview(codeIndex)
                     shell.preview("Walkthrough", 360, 870) { shell.controls() }
                     shell.preview("Navigation", 240, 870) { shell.navigation() }

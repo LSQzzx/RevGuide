@@ -301,3 +301,7 @@ wheelNative|Native (3 lines)|原生（3 行）
 wheelHint|Applies immediately to Listing and Decompiler. Trackpad motion scales proportionally. Shift-scroll stays horizontal.|仅对汇编和反编译区生效。触控板按比例滚动，按住 Shift 仍可横向滚动。
 showArrows|Show evidence arrows|显示证据连线
 hideArrows|Hide evidence arrows|隐藏证据连线
+pairOff|Automatic two-view layout · click to restore|自动双栏已开启，点击恢复布局
+pairOn|Enable automatic two-view layout|开启自动双栏
+missingTarget|Target unavailable in this view. Check the current filter and program.|当前视图中找不到该目标，请检查筛选条件和程序版本。
+peekTarget|Click the highlighted phrase to locate|点击彩色词语定位
