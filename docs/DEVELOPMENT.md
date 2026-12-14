@@ -55,3 +55,7 @@ MotionCheck warms up two toggles, then times six more at 450 ms intervals. It re
 ## Wheel profiling
 
 Run `REV_SCROLL_PROFILE=1 scripts/check` on the same desktop and display scale for both builds. On the restart pass the compiled fixture receives 192 precise wheel events per panel, spaced 8.33 ms apart with a direction change every 24 events. The first 48 events warm up the view. The trace records median paint cost, intervals between paint completions covering the cursor, and time from scheduled input to EDT dispatch. Overlay-only frames are excluded. Keep other work off the test machine when comparing results. These timings include scheduler noise and do not measure display FPS.
+
+## Narrow-window regression
+
+Use `REV_NARROW=1 scripts/check` to start the fixture in a 1024 × 740 window. This setting applies only to smoke launches. Check for `PAIR top two OK`, `MANUAL DIVIDER OK`, `DUAL VIEW OK` and `RESTART OK`. When upgrading Ghidra, verify the native divider class against the bundled Docking source.

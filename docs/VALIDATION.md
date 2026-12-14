@@ -172,3 +172,9 @@ The same optional trace was run on the instrumented v1.7.0 renderer and the v1.7
 These are in-process timings, including scheduling variability. Paint intervals measure completions intersecting the test point, not unique presented frames. A second run with the same rendering changes gave p95 paint intervals of 16.86, 9.15 and 12.24 ms respectively. An experimental whole-window volatile surface slowed native scrolling and was discarded. The final drawer run had six native resizes for six toggles, a 16.73 ms median and a 55.89 ms p95 interval. A long frame remains possible during native layout changes.
 
 The separate smoke run and read-only arm64 DMG test passed, including the mounted button, two-view and precise input checks. The staged libraries and boot jar matched the packaged copies. The checksums and ad-hoc signature verified. After a normal restart the development app returned to the same session, page, live step and native program address. The Functions tab was reopened through the Window menu. Session, step, branch, question, usage and pending row digests matched before and after the restart.
+
+## v1.7.2
+
+The [v1.7.1 release run](https://github.com/LSQzzx/RevGuide/actions/runs/49346747748) stopped during read-only DMG verification. In a local 1024 × 740 smoke window the same first comparison showed Decompiler and Listing with automatic layout disabled. The only layout difference was a horizontal divider changing from 143 to 238 thousandths without a user drag. The fixed build passed the same narrow-window comparison including native table switches and layout restoration.
+
+The final patch passed 61 unit tests, the narrow full suite with restart, the separate smoke run and normal-size read-only DMG verification. The native divider drag test disabled auto layout and the toggle re-enabled it on both sizes. The release checks continue to require two resolved target boxes and a hidden-tab citation.

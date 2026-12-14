@@ -59,3 +59,5 @@
 - v1.7.0 · Measure sidebar motion and native layout events on a compiled fixture. Exercise rapid reversals, evidence paths, two-view focus, report ranges and switching between live and historical programs.
 
 - v1.7.1 · Check mounted guide and header hints, multi-display placement, fractional panel input and the report, assistant and native Listing render paths.
+
+- v1.7.2 · Reproduce the release runner's narrow workspace, exercise automatic comparison and verify that an explicit divider drag still takes precedence.

@@ -60,3 +60,5 @@
 - v1.7.0 · Both drawers now move together with the workspace using a damped spring. Evidence arrows use flowing dashes from the answer to the target. Reports follow session completion automatically. One timeline button switches between live and history, with a separate branch action.
 
 - v1.7.1 · Button hints appear above their controls and dismiss on exit. Automatic two-view hints explain when the layout stays unchanged. Scrolling uses direct panel rendering and smaller browser repaints.
+
+- v1.7.2 · Keep automatic two-view comparison enabled when a narrow window forces Ghidra to reposition a divider. Dragging the native divider still hands layout control to the user.
