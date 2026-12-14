@@ -56,3 +56,5 @@
 - v1.6.0 · Added an automatic two-view comparison for native Decompiler, Listing, Defined Strings and Functions evidence. Other views stay accessible from the answer and native tabs. Hover previews show the original citation.
 
 - v1.6.1 · Show a compact title over a timeline dot. Moving off the dot immediately removes it. Step questions remain available in the assistant and report.
+
+- v1.7.0 · Both drawers now move together with the workspace using a damped spring. Evidence arrows use flowing dashes from the answer to the target. Reports follow session completion automatically. One timeline button switches between live and history, with a separate branch action.

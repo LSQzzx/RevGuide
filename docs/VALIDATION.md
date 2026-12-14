@@ -138,3 +138,21 @@ The standalone smoke and read-only packaged image checks passed. The release bui
 All 57 JUnit tests passed. At both 1x and 2x scale, a move outside a dot cleared hover even inside the track. Moving through gaps did not change the selection, and clicking between dots still committed the nearest step. In the desktop test the pointer moved from a visible title's dot directly to the title area. The first frame after that event no longer contained the title background and no question was pinned. The separate step question button still opened the correct thread. The standalone smoke run and full desktop suite with restart passed.
 
 The packaged application passed the same hover and side question tests from the read-only DMG. The development app was restarted normally and returned to the original workspace, historical step and program location. The session, step, branch, question, usage and pending rows matched the pre-upgrade digest.
+
+## v1.7.0
+
+The Apple Silicon desktop run passed all 60 JUnit tests and the full fixture suite including restart. It exercised the real writable and historical Ghidra programs, draft preservation, paused and completed report ranges, wheel and keyboard scrolling, inline links, side questions, both drawer reversals and native two-view selection. During development Ghidra sometimes selected Listing late after a dock rebuild. The final check waits for the requested providers to remain visible after reconciliation. Movement captures were also inspected for gaps between the native area and the header.
+
+| Six measured left drawer toggles after two warmups | v1.6.1 | v1.7.0 |
+|---|---:|---:|
+| Native resize events | 25 | 6 |
+| Observed divider positions | 25 | 91 |
+| Median change interval | 56.56 ms | 16.74 ms |
+| P95 change interval | 79.58 ms | 41.42 ms |
+| Total EDT CPU time | 477.83 ms | 479.78 ms |
+
+The baseline observed actual split changes. The new renderer observes painted boundary changes because the underlying split now changes once per toggle. These observations describe animation cadence on one Mac. They do not measure display FPS. First movement took 17–73 ms in this run. The extra frames used approximately the same total EDT time and additional image memory. Evidence paths disappear during drawer motion and resume on the settled layout.
+
+For 1,000 history range lookups over 10,000 filtered step indices, the median of five warmed runs was 23.477 ms with the former linear prefix copy and 0.112 ms with binary search and a sublist. This approximately 209× speedup applies only to locating the report range. No equivalent gain was measured for the overall application.
+
+The separate smoke test and the read-only DMG run passed with the packaged JDK. SHA-256, ad-hoc signature, arm64 architecture and staged library comparisons passed. After a normal development app restart, the original session, page, historical step and native address were restored. The combined digest over sessions, steps, branches, questions, usage and pending rows was unchanged.
