@@ -156,3 +156,19 @@ The baseline observed actual split changes. The new renderer observes painted bo
 For 1,000 history range lookups over 10,000 filtered step indices, the median of five warmed runs was 23.477 ms with the former linear prefix copy and 0.112 ms with binary search and a sublist. This approximately 209× speedup applies only to locating the report range. No equivalent gain was measured for the overall application.
 
 The separate smoke test and the read-only DMG run passed with the packaged JDK. SHA-256, ad-hoc signature, arm64 architecture and staged library comparisons passed. After a normal development app restart, the original session, page, historical step and native address were restored. The combined digest over sessions, steps, branches, questions, usage and pending rows was unchanged.
+
+## v1.7.1
+
+The 61 JUnit tests and the full desktop suite with restart passed. A mounted guide button showed its hint above the hit area. A move directly into the hint cleared it in the same event. Leaving before the delay prevented a late popup. The header hint also appeared and dismissed. A fractional assistant wheel event at 1× scale (0.35 units with amount 2) advanced the reader by seven pixels immediately. Fifteen further frames left that offset unchanged. The report drag, keyboard and mounted wheel checks, native scroll increments, step links, timeline titles, dual views and drawer reversals passed.
+
+The same optional trace was run on the instrumented v1.7.0 renderer and the v1.7.1 candidate on this Mac using the compiled demo after restart. Lower values are better. Each column pair is one observed run with the protocol in DEVELOPMENT.md.
+
+| Pane | Paint interval p95 before (ms) | After (ms) | Scheduled input to EDT p95 before (ms) | After (ms) |
+|---|---:|---:|---:|---:|
+| Report | 25.07 | 8.73 | 104.94 | 9.21 |
+| Assistant | 31.31 | 9.11 | 105.53 | 14.63 |
+| Listing | 22.02 | 11.69 | 16.52 | 1.92 |
+
+These are in-process timings, including scheduling variability. Paint intervals measure completions intersecting the test point, not unique presented frames. A second run with the same rendering changes gave p95 paint intervals of 16.86, 9.15 and 12.24 ms respectively. An experimental whole-window volatile surface slowed native scrolling and was discarded. The final drawer run had six native resizes for six toggles, a 16.73 ms median and a 55.89 ms p95 interval. A long frame remains possible during native layout changes.
+
+The separate smoke run and read-only arm64 DMG test passed, including the mounted button, two-view and precise input checks. The staged libraries and boot jar matched the packaged copies. The checksums and ad-hoc signature verified. After a normal restart the development app returned to the same session, page, live step and native program address. The Functions tab was reopened through the Window menu. Session, step, branch, question, usage and pending row digests matched before and after the restart.

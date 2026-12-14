@@ -51,3 +51,7 @@ For local packaging, scripts/version reads the latest reachable stable tag. Set 
 Run `REV_MOTION=1 scripts/check` on an idle Mac with a visible desktop. To capture intermediate and settled frames, create a directory under build and pass its absolute path in `REV_GUIDE_PREVIEW`. The run uses an isolated workspace and a compiled fixture. Leave the window size and display scale unchanged across measurements.
 
 MotionCheck warms up two toggles, then times six more at 450 ms intervals. It records distinct painted divider positions, native resize events, intervals between changed positions including the first movement and total EDT CPU time. It interrupts both drawers and checks their settled widths. These are application measurements, not display refresh or GPU presentation times. The separate range benchmark compares prefix copying with binary search over identical sorted indices and cursors. It excludes report layout, export and model calls.
+
+## Wheel profiling
+
+Run `REV_SCROLL_PROFILE=1 scripts/check` on the same desktop and display scale for both builds. On the restart pass the compiled fixture receives 192 precise wheel events per panel, spaced 8.33 ms apart with a direction change every 24 events. The first 48 events warm up the view. The trace records median paint cost, intervals between paint completions covering the cursor, and time from scheduled input to EDT dispatch. Overlay-only frames are excluded. Keep other work off the test machine when comparing results. These timings include scheduler noise and do not measure display FPS.

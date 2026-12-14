@@ -62,9 +62,17 @@ The displayed vertical scrollbar is a Swing JScrollBar adjacent to the Compose r
 
 ### Workspace motion
 
-Boot enables lightweight Compose painting before creating panels. WorkspaceMotion is a passive Swing paint delegate around the root split. Its glass pane remains hidden and it installs no event mask. A real layout change occurs once per toggle. During the 320 ms damped spring, the delegate clips and translates the two endpoint images in one pass. The header, guide, native surface and timeline share the same divider position. Reversing a drawer starts from the current position. Theme, page and size changes cancel the transition.
+Boot enables lightweight Compose painting before creating panels. Skiko defaults to SOFTWARE for the Swing panels to avoid a Metal flush and readback on each frame. The host Swing renderer and the embedded Ghidra settings are unchanged. WorkspaceMotion is a passive Swing paint delegate around the root split. Its glass pane remains hidden and it installs no event mask. A real layout change occurs once per toggle. During the 320 ms damped spring, the delegate clips and translates the two endpoint images in one pass. The header, guide, native surface and timeline share the same divider position. Reversing a drawer starts from the current position. Theme, page and size changes cancel the transition.
+
+Ordinary Compose pages paint directly into Swing. Only drawer transitions and the browser with its evidence overlay need a shared RGB image. In the browser, a wheel gesture temporarily paints the moving Compose pane directly. The animation pass excludes those stale pixels until that pane repaints into the cache after 110 ms of inactivity. New damage to the overlay is merged and presented from the existing background. No wheel event is consumed by this optimization.
+
+PanelScroll applies the Cocoa scroll unit once per unmodified unit event on each panel's own axis, preserving fractional deltas and OS-provided momentum. It leaves page scrolls, modified shortcuts and gestures on the other axis alone. Graph zoom, editor input, the report and the Ghidra code panes retain their own handlers.
 
 The shared RGB buffer costs four bytes per device pixel. One additional buffer is reused for rapid toggles and released after 1.2 seconds at rest. Ordinary painting updates the dirty clip. The animated evidence pass restores only the dirty region from the shared frame. Routes are suspended while the endpoints move and when the window is inactive.
+
+### Button hints
+
+The mounted button owns both the 520 ms delay and dismissal. The hint is painted on the shared root after content, so it has no input surface within the application. When the top row needs space above the window, a non-focusable owned popup renders the same label. Placement avoids the button at the screen edge. A temporary AWT listener drops the hint on pointer exit across panes, wheel input, drag, key press or focus loss. Pointer exit and disposal also cancel the pending timer using the owner's identity. Native code popups remain under Ghidra control.
 
 ### Evidence arrows
 
