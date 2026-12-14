@@ -11,7 +11,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.*
 import androidx.compose.ui.graphics.vector.PathParser
@@ -72,9 +71,11 @@ private val paths =
         "expand" to "M5 12H19M13 6L19 12L13 18",
     )
 
+private val glyphPaths by lazy { paths.mapValues { PathParser().parsePathString(it.value).toPath() } }
+
 @Composable
 fun Glyph(key: String, size: Int = 17, color: Color = LocalContentColor.current) {
-    val path = remember(key) { PathParser().parsePathString(paths.getValue(key)).toPath() }
+    val path = glyphPaths.getValue(key)
     Canvas(Modifier.size(size.dp)) {
         val factor = this.size.width / 24f
         scale(factor, factor, androidx.compose.ui.geometry.Offset.Zero) {
@@ -221,11 +222,11 @@ private fun Shell.projectFolder(root: Branch) {
         open = value
         prefs[key] = value.toString()
     }
-    val angle by animateFloatAsState(if (open) 90f else 0f, tween(185))
+    val angle by animateFloatAsState(if (open) 90f else 0f, spring(dampingRatio = .68f, stiffness = 670f))
     Row(Modifier.fillMaxWidth().height(36.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(hit(Modifier.size(25.dp)) { expand(!open) }, contentAlignment = Alignment.Center) {
             Box(
-                Modifier.rotate(angle).semantics {
+                Modifier.graphicsLayer { rotationZ = angle }.semantics {
                     contentDescription = t(if (open) "collapseProject" else "expandProject")
                 }
             ) {
@@ -256,8 +257,8 @@ private fun Shell.projectFolder(root: Branch) {
     }
     AnimatedVisibility(
         open,
-        enter = expandVertically(tween(210), expandFrom = Alignment.Top) + fadeIn(tween(165)),
-        exit = shrinkVertically(tween(190), shrinkTowards = Alignment.Top) + fadeOut(tween(115)),
+        enter = expandVertically(spring(dampingRatio = .78f, stiffness = 630f), expandFrom = Alignment.Top) + fadeIn(tween(140)),
+        exit = shrinkVertically(spring(dampingRatio = .92f, stiffness = 820f), shrinkTowards = Alignment.Top) + fadeOut(tween(95)),
     ) {
         Column(
             Modifier.fillMaxWidth()
@@ -318,7 +319,7 @@ private fun Shell.compactNav() {
         Modifier.fillMaxSize().background(nav).padding(top = 44.dp, bottom = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        tool("sidebar") { toggle("left") }
+        tool("sidebar") { toggleFromButton("left") }
         Spacer(Modifier.height(12.dp))
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()),
@@ -370,7 +371,7 @@ fun Shell.navigation() {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.End,
             ) {
-                tool("sidebar") { toggle("left") }
+                tool("sidebar") { toggleFromButton("left") }
             }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                 navItem("new", t("newAnalysis"), page == "home", "⌘ N") { goto("home") }
@@ -404,10 +405,7 @@ fun Shell.navigation() {
                     .distinctBy { it.sample }
                     .asReversed()
                     .forEach { b -> key(b.sample) { projectFolder(b) } }
-                val hypotheses =
-                    desk.ctrl.steps
-                        .take(desk.history.index + 1)
-                        .hypotheses(desk.ctrl.visibleIndices.toSet())
+                val hypotheses = navigationHypotheses
                 if (hypotheses.isNotEmpty()) {
                     var show by remember { mutableStateOf(false) }
                     Row(

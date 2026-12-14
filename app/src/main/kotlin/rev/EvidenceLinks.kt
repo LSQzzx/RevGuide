@@ -1,6 +1,5 @@
 package rev
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -25,20 +24,6 @@ import kotlin.math.roundToInt
 
 internal val LocalArrows = staticCompositionLocalOf<EvidenceOverlay?> { null }
 private val hues = listOf("current", "supports", "revised", "pending", "cites", "report")
-
-/** Draw only the short part inside the Compose surface. Swing draws the rest of the curve. */
-@Composable
-internal fun EvidenceOverlay.leaders(modifier: Modifier) {
-    Canvas(modifier) {
-        for (tip in tips) {
-            val color = Color(tip.rgb)
-            val source = Offset(tip.x.dp.toPx(), tip.y.dp.toPx())
-            val edge = Offset(0f, source.y)
-            drawLine(color.copy(if (tip.active) .95f else .52f), edge, source, 1.dp.toPx())
-            drawCircle(color, if (tip.active) 3.dp.toPx() else 2.dp.toPx(), source)
-        }
-    }
-}
 
 private class TextAnchor(val mention: Mention, val color: Color)
 

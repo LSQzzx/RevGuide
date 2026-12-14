@@ -279,8 +279,6 @@ projects|Projects|项目
 collapseProject|Collapse project|收起项目
 expandProject|Expand project|展开项目
 projectList|Select project|选择项目
-reportAll|Full session|完整会话
-reportThrough|Through this step|截至当前步骤
 reportEvidence|Analysis steps and evidence|分析步骤与证据
 reportIntro|Findings|分析结论
 reportProgress|Analysis in progress|分析过程

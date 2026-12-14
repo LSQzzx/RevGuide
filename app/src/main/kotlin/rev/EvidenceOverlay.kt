@@ -11,7 +11,9 @@ private data class Pin(
     val frame: GuideFrame, val point: EvidencePoint, val from: Point, val color: Color,
 )
 
-internal data class Tip(val x: Int, val y: Int, val rgb: Int, val active: Boolean)
+// BasicStroke consumes positive phase from the start, so decrease it to flow towards the head.
+internal fun dashPhase(nanos: Long): Float =
+    12f * (1f - nanos.mod(300_000_000L) / 300_000_000f)
 
 internal data class EvidenceRoute(
     val from: Point,
@@ -21,12 +23,11 @@ internal data class EvidenceRoute(
     val active: Boolean,
     val direction: Int = 0,
     val tabCount: Int = 0,
+    val leader: Int = 0,
 )
 
-/**
- * Paint inside the Swing browser only. A frame-wide transparent component still masks
- * the heavyweight Compose canvases in AWT, even when contains() always returns false.
- */
+/** Resolve geometry inside the browser. WorkspaceMotion paints the continuous route
+ * from the assistant on the shared surface without a transparent input layer. */
 internal class EvidenceOverlay(private val shell: Shell) : LayerUI<JComponent>() {
     internal lateinit var surface: JLayer<JComponent>
         private set
@@ -51,9 +52,48 @@ internal class EvidenceOverlay(private val shell: Shell) : LayerUI<JComponent>()
     private var hovered: Any? = null
     internal var routes = emptyList<EvidenceRoute>()
         private set
-    private val renderedTips = mutableStateOf(emptyList<Tip>())
-    internal val tips get() = renderedTips.value
-    private val refresh = Timer(40) { updateRoutes() }
+    private var dirty = true
+    private var lastLayout = 0L
+    private var paths = emptyList<PaintPath>()
+    private var damage = Rectangle()
+    private var outline = Rectangle()
+    private val refresh = Timer(16) { tick ->
+        if (!surface.isShowing || shell.motion.moving || shell.desk.closing) return@Timer
+        val now = System.nanoTime()
+        val active = shell.frame.isActive
+        (tick.source as Timer).delay = if (active) 16 else 180
+        if (dirty || now - lastLayout > 180_000_000L) updateRoutes()
+        if (active && routes.isNotEmpty()) shell.motion.animateRoutes(damage)
+    }
+
+    private class PaintPath(val route: EvidenceRoute) {
+        val curve = Path2D.Double()
+        val head: Shape
+        val bounds: Rectangle
+
+        init {
+            val x = route.from.x.toDouble()
+            val y = route.from.y.toDouble()
+            val u = route.end.x.toDouble()
+            val v = route.end.y.toDouble()
+            val dx = (x - u).coerceAtLeast(1.0)
+            val c = if (route.direction == 0) u + dx * .55 else u
+            val d = v - route.direction * min(48.0, abs(v - y) * .45 + 10)
+            curve.moveTo(x + route.leader, y)
+            curve.lineTo(x, y)
+            curve.curveTo(x - dx * .38, y, c, d, u, v)
+            val arrow = Path2D.Double().apply {
+                moveTo(0.0, 0.0)
+                lineTo(-8.0, 4.2)
+                lineTo(-8.0, -4.2)
+                closePath()
+            }
+            val transform = AffineTransform.getTranslateInstance(u, v)
+            transform.rotate(atan2(v - d, u - c))
+            head = transform.createTransformedShape(arrow)
+            bounds = curve.bounds.apply { add(head.bounds); grow(4, 4) }
+        }
+    }
 
     fun wrap(view: JComponent): JLayer<JComponent> =
         JLayer(view, this).also { surface = it }
@@ -66,31 +106,35 @@ internal class EvidenceOverlay(private val shell: Shell) : LayerUI<JComponent>()
         pins.clear()
         native.clear()
         routes = emptyList()
-        renderedTips.value = emptyList()
+        paths = emptyList()
     }
 
     fun pin(key: Any, frame: GuideFrame, point: EvidencePoint, x: Int, y: Int, color: Int) {
         if (shell.desk.closing) return
         pins[key] = Pin(frame, point, Point(x, y), Color(color))
+        dirty = true
         if (!refresh.isRunning) refresh.start()
     }
 
     fun removePin(key: Any) {
         pins.remove(key)
+        dirty = true
         if (hovered === key) hover(key, false)
         if (pins.isEmpty()) {
             preview = null
             refresh.stop()
             native.clear()
-            renderedTips.value = emptyList()
+            paths = emptyList()
             routes = emptyList()
-            surface.repaint()
+            shell.motion.clearRoutes(outline)
+            outline = Rectangle()
         }
     }
 
     fun hover(key: Any, active: Boolean) {
         if (!active && hovered !== key || active && hovered === key) return
         hovered = if (active) key else null
+        dirty = true
         preview = null
         peekDelay.stop()
         if (active) peekDelay.start()
@@ -212,76 +256,64 @@ internal class EvidenceOverlay(private val shell: Shell) : LayerUI<JComponent>()
     internal fun updateRoutes() {
         check(SwingUtilities.isEventDispatchThread())
         if (!::surface.isInitialized || shell.desk.closing) return
-        val connected = mutableListOf<Tip>()
+        dirty = false
+        lastLayout = System.nanoTime()
         val lanes = mutableMapOf<Int, Int>()
         val next =
             if (shell.page != "browser" || !shell.agentOpen || !shell.showArrows ||
                 shell.desk.history.preview >= 0 || !surface.isShowing) emptyList()
             else pins.entries.sortedBy { it.value.from.y }.mapNotNull { (key, pin) ->
                 val path = route(pin, hovered === key) ?: return@mapNotNull null
-                connected.add(Tip(pin.from.x, pin.from.y, pin.color.rgb, hovered === key))
                 // Stagger tips along the edge when several rows are beyond the same viewport.
                 if (path.direction != 0) {
                     val lane = lanes.getOrDefault(path.direction, 0)
                     lanes[path.direction] = lane + 1
                     path.end.x -= 15 * (lane % 10)
                 }
-                path
+                path.copy(leader = pin.from.x)
             }.sortedBy { it.active }
-        renderedTips.value = connected
         if (next != routes) {
             routes = next
-            surface.repaint()
-        } else if (hovered != null) {
-            next.firstOrNull { it.active }?.let {
-                surface.repaint(min(it.from.x, it.end.x) - 6, min(it.from.y, it.end.y) - 56,
-                    abs(it.from.x - it.end.x) + 12, abs(it.from.y - it.end.y) + 112)
-            }
+            paths = next.map { PaintPath(it) }
+            damage = paths.map { it.bounds }.reduceOrNull(Rectangle::union) ?: Rectangle()
+            val old = outline
+            outline = Rectangle(damage)
+            for (route in next) route.box?.let { outline.add(it) }
+            if (!outline.isEmpty) outline.grow(5, 5)
+            shell.motion.clearRoutes(when {
+                old.isEmpty -> outline
+                outline.isEmpty -> old
+                else -> old.union(outline)
+            })
         }
     }
 
     override fun paint(g: Graphics, c: JComponent) {
         super.paint(g, c)
-        if (routes.isEmpty()) return
+        dirty = true
+    }
+
+    fun paintRoutes(g: Graphics, target: JComponent) {
+        if (paths.isEmpty() || !surface.isShowing || !shell.agentOpen || !shell.showArrows) return
         val pen = g.create() as Graphics2D
         try {
+            val origin = SwingUtilities.convertPoint(surface, 0, 0, target)
+            pen.translate(origin.x, origin.y)
             pen.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
             val focus = routes.any { it.active }
-            for (r in routes) {
-                val strength = if (r.active) 1f else if (focus) .23f else .83f
-                val width = if (r.active) 2.1f else 1.35f
-                val x = r.from.x.toDouble()
-                val y = r.from.y.toDouble()
-                val u = r.end.x.toDouble()
-                val v = r.end.y.toDouble()
-                val dx = (x - u).coerceAtLeast(1.0)
-                val c = if (r.direction == 0) u + dx * .55 else u
-                val d = v - r.direction * min(48.0, abs(v - y) * .45 + 10)
-                val path = CubicCurve2D.Double(x, y, x - dx * .38, y, c, d, u, v)
+            val phase = dashPhase(System.nanoTime())
+            val pattern = floatArrayOf(6f, 6f)
+            val plain = BasicStroke(1.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 10f, pattern, phase)
+            val bold = BasicStroke(2.15f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 10f, pattern, phase)
+            for (path in paths) {
+                val r = path.route
+                val strength = if (r.active) 1f else if (focus) .22f else .82f
                 pen.composite = AlphaComposite.SrcOver.derive(strength)
                 pen.color = r.color
-                pen.stroke = if (r.box == null)
-                    BasicStroke(width, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 10f, floatArrayOf(4f, 4f), 0f)
-                else BasicStroke(width, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
-                pen.draw(path)
-                if (r.active) {
-                    val t = System.nanoTime().mod(1_600_000_000L) / 1_600_000_000.0
-                    val s = 1 - t
-                    fun along(a: Double, b: Double, c: Double, d: Double) =
-                        s*s*s*a + 3*s*s*t*b + 3*s*t*t*c + t*t*t*d
-                    val px = along(x, path.ctrlX1, c, u)
-                    val py = along(y, y, d, v)
-                    pen.fill(Ellipse2D.Double(px - 3, py - 3, 6.0, 6.0))
-                }
-                val arrow = Path2D.Double().apply {
-                    moveTo(0.0, 0.0)
-                    lineTo(-8.0, 4.2)
-                    lineTo(-8.0, -4.2)
-                    closePath()
-                }
-                val transform = AffineTransform.getTranslateInstance(u, v)
-                transform.rotate(atan2(v - d, u - c))
-                pen.fill(transform.createTransformedShape(arrow))
+                pen.stroke = if (r.active) bold else plain
+                pen.draw(path.curve)
+                pen.fill(path.head)
+                pen.stroke = BasicStroke(if (r.active) 1.9f else 1.2f)
                 val b = r.box ?: continue
                 pen.drawRoundRect(b.x, b.y, b.width, b.height, 8, 8)
                 if (r.tabCount > 0) {

@@ -75,6 +75,7 @@ class Launcher : GhidraLaunchable {
                     desk.history.seek(desk.ctrl.visibleIndices.last())
                     shell.checkMountedReport()
                     shell.checkInlineHistory()
+                    shell.checkTimelineMode()
                     check(desk.bridge.p.dataTypeManager.getDataType("/RevGuide/DemoHeader") == null)
                     desk.select(original)
                     check(desk.bridge.p.dataTypeManager.getDataType("/RevGuide/DemoHeader") != null)

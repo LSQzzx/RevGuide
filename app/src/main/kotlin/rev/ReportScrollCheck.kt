@@ -88,19 +88,8 @@ internal fun Shell.checkMountedReport() {
         scroll(1.5, margin = true)
         scroll(-1.5, margin = true)
         scroll(2.0, shift = true)
-        if (!desk.history.live) {
-            val old =
-                Host.edt {
-                    val prior = reportScroll.list
-                    desk.ctrl.fullReport = !desk.ctrl.fullReport
-                    prior
-                }
-            Thread.sleep(200)
-            check(Host.edt { reportScroll.list === old }) {
-                "Range switch replaced the active reader"
-            }
-            scroll(1.0)
-            scroll(-1.0)
+        if (!desk.history.live && desk.ctrl.state == "finish") {
+            check(reportIds() == desk.ctrl.visibleIndices)
         }
     }
     Host.edt {
@@ -156,4 +145,28 @@ internal fun Shell.checkMountedReport() {
     check(desk.history.index == current && location == address)
     show("browser")
     println("MOUNTED REPORT WHEEL OK")
+}
+
+
+/** Toggle both real databases without changing sessions, the visible page or the draft. */
+internal fun Shell.checkTimelineMode() {
+    val ctrl = desk.ctrl
+    val h = desk.history
+    val session = ctrl.session
+    val count = ctrl.steps.size
+    check(!h.live && h.index == 0 && !desk.bridge.p.canSave())
+    val saved = ctrl.state
+    try {
+        ctrl.state = "finish"
+        check(reportIds() == ctrl.visibleIndices)
+        ctrl.state = "paused"
+        check(reportIds() == listOf(0))
+    } finally { ctrl.state = saved }
+    ctrl.input = "draft"
+    h.toggleMode()
+    check(h.live && desk.bridge.p.canSave() && h.index == ctrl.visibleIndices.last())
+    h.toggleMode()
+    check(!h.live && h.index == 0 && !desk.bridge.p.canSave())
+    check(page == "browser" && ctrl.session == session && ctrl.steps.size == count && ctrl.input == "draft")
+    println("LIVE HISTORY AND REPORT RANGE OK")
 }

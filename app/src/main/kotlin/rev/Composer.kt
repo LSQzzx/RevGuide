@@ -78,7 +78,7 @@ fun Shell.header() {
                     maxLines = 1,
                 )
             tool("timeline", active = timeOpen) { toggle("bottom") }
-            tool("agent", active = agentOpen) { toggle("right") }
+            tool("agent", active = agentOpen) { toggleFromButton("right") }
         } else if (page == "settings") {
             tool("close", t("back")) { goto(previous) }
         } else if (page == "home" && sample.isNotEmpty()) {
@@ -321,7 +321,7 @@ fun Shell.composer(homePage: Boolean, focus: FocusRequester = remember { FocusRe
                 }
             }
             if (readOnly) {
-                TextButton({ desk.work { desk.select(desk.current!!) } }) { Text(t("back")) }
+                TextButton({ desk.work { if (!history.live) history.toggleMode() } }) { Text(t("back")) }
             } else if (!homePage && ctrl.running) {
                 tool("pause") { ctrl.interrupt(false) }
                 tool("stop") { ctrl.interrupt(true) }
@@ -413,7 +413,7 @@ fun Shell.controls() {
             )
             Text(t(if (history.live) ctrl.state else "history"), fontSize = 12.sp, color = quiet)
             if (pin != null && ctrl.running) tool("pause") { ctrl.interrupt(false) }
-            tool("close", t("agent")) { toggle("right") }
+            tool("close", t("agent")) { toggleFromButton("right") }
         }
         if (stepCount > 0) {
             Row(

@@ -1,8 +1,10 @@
 package rev
 
 import androidx.compose.animation.*
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.*
 import androidx.compose.runtime.*
@@ -152,8 +154,32 @@ class History(val desk: Desk) {
             }
     }
 
+    private var lastHistory: Triple<String, String, Int>? = null
+
+    // Runs on the serialized workspace dispatcher. Returning to live must not reload
+    // the session, lose the draft or send another model request.
+    fun toggleMode() {
+        val branch = desk.current ?: return
+        replay = false
+        preview = -1
+        if (live) {
+            val previous = lastHistory?.takeIf { it.first == branch.id && it.second == ctrl.session }?.third
+            val step = previous?.takeIf { ctrl.visibleIndices.binarySearch(it) >= 0 }
+                ?: ctrl.visibleIndices.lastOrNull() ?: return
+            seek(step)
+            return
+        }
+        val domain = requireNotNull(host.project.projectData.getFile(branch.path))
+        host.open(domain, false)
+        discard()
+        revision = host.active.modificationNumber
+        desk.results = desk.bridge.functions()
+        desk.info = desk.bridge.describe()
+        desk.guide.restore(index)
+    }
+
     fun seek(i: Int, allowBranchCheckpoint: Boolean = false) {
-        require(allowBranchCheckpoint || i in ctrl.visibleIndices) {
+        require(allowBranchCheckpoint || ctrl.visibleIndices.binarySearch(i) >= 0) {
             "Step belongs to a different session"
         }
         val step = ctrl.steps[i]
@@ -165,11 +191,12 @@ class History(val desk: Desk) {
             discard()
             replay = playing
             temp = file
+            desk.results = desk.bridge.functions()
+            desk.info = desk.bridge.describe()
         }
         cursor = i
+        if (!allowBranchCheckpoint) lastHistory = Triple(ctrl.branch, ctrl.session, i)
         preview = -1
-        desk.results = desk.bridge.functions()
-        desk.info = desk.bridge.describe()
         desk.guide.restore(i)
     }
 
@@ -278,7 +305,7 @@ fun Shell.timeline() {
     val index = h.index
     val visible = desk.ctrl.visibleIndices
     if (steps.isEmpty() || visible.isEmpty()) return
-    val position = visible.indexOf(index).coerceAtLeast(0)
+    val position = visible.binarySearch(index).coerceAtLeast(0)
     val available = !desk.busy
     fun select(step: Int) {
         h.replay = false
@@ -380,52 +407,20 @@ private fun Shell.timelineBar(
                     fontSize = 12.sp,
                 )
                 Spacer(Modifier.weight(1f))
-                if (width > 416.dp) tool("branch", t("branch"), enabled = available) { fork() }
-                var menu by remember { mutableStateOf(false) }
-                Box {
-                    Row(
-                        hit { menu = true }.padding(4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        if (width > 485.dp)
-                            Text(
-                                if (h.live) desk.current?.name.orEmpty() else t("history"),
-                                Modifier.widthIn(max = 76.dp),
-                                color = if (h.live) quiet else accent,
-                                maxLines = 1,
-                                fontSize = 12.sp,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        Glyph(if (width > 485.dp) "down" else "branch", 14, quiet)
-                    }
-                    DropdownMenu(menu, { menu = false }) {
-                        DropdownMenuItem({
-                            menu = false
-                            goto("sessions")
-                        }) {
-                            Text(t("sessions"))
-                        }
-                        DropdownMenuItem(
-                            {
-                                menu = false
-                                fork()
-                            },
-                            enabled = available,
-                        ) {
-                            Text(t("branch"))
-                        }
-                        if (!h.live)
-                            DropdownMenuItem(
-                                {
-                                    menu = false
-                                    desk.work { desk.select(desk.current!!) }
-                                },
-                                enabled = available,
-                            ) {
-                                Text(t("back"))
-                            }
-                    }
+                tool("branch", t("branch"), enabled = available) { fork() }
+                val live = h.live
+                val color = if (live) positive else accent
+                val dot by animateColorAsState(color, tween(155))
+                Row(
+                    hit(Modifier.height(30.dp), active = !live) {
+                        if (available) desk.work { h.toggleMode() }
+                    }.padding(horizontal = 9.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.size(7.dp).background(dot, CircleShape))
+                    Text(t(if (live) "live" else "history"), color = color, fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium, maxLines = 1)
                 }
                 Box(Modifier.padding(horizontal = 6.dp).height(14.dp).width(1.dp).background(line))
                 Text(

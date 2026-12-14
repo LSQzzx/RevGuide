@@ -48,7 +48,7 @@ fun Shell.stepAnchor(
     onClick: (() -> Unit)? = null,
 ) {
     val ids = desk.ctrl.visibleIndices
-    val pos = ids.indexOf(index)
+    val pos = ids.binarySearch(index)
     val number =
         if (pos == index)
             "${(pos+1).toString().padStart(2,'0')} / ${ids.size.toString().padStart(2,'0')}"

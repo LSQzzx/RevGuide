@@ -4,6 +4,10 @@ import androidx.compose.runtime.*
 import org.jdom2.Element
 import org.jdom2.filter.ElementFilter
 import javax.swing.*
+import java.awt.Toolkit
+import java.awt.AWTEvent
+import java.awt.event.AWTEventListener
+import java.awt.event.MouseEvent
 
 /** Two actual CodeBrowser tab groups. Never reparent a provider's Swing content by hand. */
 internal class ViewPair(private val ui: Shell) {
@@ -13,6 +17,41 @@ internal class ViewPair(private val ui: Shell) {
     val comparing get() = original != null
     private var expected: List<String>? = null
     private var arranged = emptyList<EvidenceView>()
+    private var restoring: Timer? = null
+    internal val settling get() = restoring != null
+    private val userSelection = AWTEventListener { event ->
+        if (event is MouseEvent && event.id == MouseEvent.MOUSE_PRESSED &&
+            SwingUtilities.isDescendingFrom(event.component, ui.arrows.surface)) endRestore()
+    }
+
+    internal fun endRestore() {
+        restoring?.stop() ?: return
+        restoring = null
+        Toolkit.getDefaultToolkit().removeAWTEventListener(userSelection)
+    }
+
+    // After a docking rebuild Ghidra may asynchronously focus Listing even if another tab
+    // was chosen. Only reconcile this short handoff, never override a user's tab click.
+    private fun settleTabs(views: List<EvidenceView>) {
+        endRestore()
+        Toolkit.getDefaultToolkit().addAWTEventListener(userSelection, AWTEvent.MOUSE_EVENT_MASK)
+        var stable = 0
+        var attempts = 0
+        restoring = Timer(80) {
+            if (ui.desk.closing || !comparing || ++attempts > 32 || stable >= 10) {
+                endRestore()
+            } else {
+                val visible = views.all { ui.host.tool.getComponentProvider(it.provider)?.component?.isShowing == true }
+                stable = if (visible) stable + 1 else 0
+                if (!visible) for (view in views) {
+                    ui.hiddenTab(view)?.let { tab ->
+                        tab.tabs.selectedIndex = tab.index
+                        ui.host.tool.getComponentProvider(views.first().provider)?.requestFocus()
+                    }
+                }
+            }
+        }.apply { start() }
+    }
     var automatic by mutableStateOf(ui.prefs.getProperty("guide.pair", "true") == "true")
         private set
 
@@ -55,6 +94,7 @@ internal class ViewPair(private val ui: Shell) {
 
     fun arrange(frame: GuideFrame?) {
         check(SwingUtilities.isEventDispatchThread())
+        endRestore()
         val views = if (automatic) frame?.points?.primaryViews().orEmpty() else emptyList()
         val single = views.singleOrNull()?.takeIf { it.isTable }
         if (views.size < 2 && original == null && opened == null && single == null) {
@@ -128,9 +168,11 @@ internal class ViewPair(private val ui: Shell) {
         if (original == null) original = before
         arranged = all
         install(layout)
+        settleTabs(views)
     }
 
     fun activate(view: EvidenceView) {
+        endRestore()
         val provider = ui.host.tool.getComponentProvider(view.provider) ?: return
         if (provider.component.isShowing) return
         ui.hiddenTab(view)?.let {
