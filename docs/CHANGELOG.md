@@ -50,3 +50,5 @@
 - v1.5.0 · Link multiple explanations in one step to native Ghidra code ranges. Follow numbered arrows, hover to isolate a link, and click to reveal an offscreen target. Toggle the overlay independently of follow mode.
 
 - v1.5.1 · Replaced separate point rows and step chips with clickable phrases in the answer. Arrows follow formatted text across line wraps. History links work in paragraphs and tables and remain inline in Markdown.
+
+- v1.5.2 · Keep the sidebar, header, guide, timeline and assistant clickable while evidence arrows are visible. Arrow painting now stays inside the native browser.
