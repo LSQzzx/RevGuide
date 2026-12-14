@@ -47,3 +47,5 @@
 - v1.4.4 · Publish the source and user guide, then verify the first GitHub Actions release with Apple Silicon DMG and SHA-256 assets.
 
 - v1.5.0 · Verify simultaneous native evidence boxes, visible and clipped arrows, view switching, dark and light palettes, replay and stored review notes.
+
+- v1.5.1 · Verify inline evidence positioning and history navigation from text links, including restored sessions, Markdown tables, narrow sidebars and both color modes.

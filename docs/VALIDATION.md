@@ -108,3 +108,9 @@ The initial GitHub build on macOS 15 passed packaging and digest checks. Xcode 1
 On macOS arm64 with Ghidra 12.1.2 and JDK 21, all 46 JUnit tests passed. The compiled demo and deterministic review fixture exercised three notes in the native decompiler and two Listing rows. The mounted test checked distinct origins, a clipped viewport, separated offscreen tips, revealing a line, native hit testing, palette changes, toggling the overlay and preservation of the step cursor. The replay and second-process checks verified persisted notes. An early cold launch had no keyboard focus. The full scripts/check rerun, including the keyboard check, and the signed read-only DMG smoke test passed.
 
 This verifies the display using deterministic responses. A live provider may return fewer points or omit them. Legacy matches use local evidence only. Detached native windows, ambiguous text and unsupported views do not receive cross-window arrows.
+
+## v1.5.1
+
+All 53 JUnit tests, the desktop smoke test, scripts/check with restart, and the read-only DMG verification passed on Apple Silicon. The fixture used deterministic responses. Screenshots show three inline phrases in light and dark themes, a named history link and a clipped target. The input checks click a phrase to reveal code and a named step link after restart to open its immutable snapshot. Tests cover table cells, wrapped text, styled offsets, filtered citations, older records and fenced code.
+
+An early test lost the arrows after reloading the same session. Structural frame matching fixed the stale identity check. The export assertion now checks the named link inside the sentence. Some early runs did not acquire keyboard focus. The final desktop suite and packaged app both passed with keyboard checks enabled. External model phrasing has not been tested with a live provider.
