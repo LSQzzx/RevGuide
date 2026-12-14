@@ -102,6 +102,17 @@ fun Shell.guideBar() {
                 )
             }
         }
+        if (f != null && f.points.isNotEmpty()) {
+            tool(
+                "pointers",
+                t(if (showArrows) "hideArrows" else "showArrows"),
+                active = showArrows,
+            ) {
+                showArrows = !showArrows
+                prefs["guide.arrows"] = showArrows.toString()
+                save()
+            }
+        }
         if (f != null && f.target.isNotBlank()) tool("search", t("recenter")) { g.show(f) }
         Row(
             hit(Modifier.height(30.dp), g.follow) { g.setFollowing(!g.follow) }
@@ -146,6 +157,8 @@ fun Shell.lessonPanel() {
                 },
         )
     }
+    val linked = !pending && f.points.isNotEmpty() && page == "browser" && showArrows
+    if (linked) evidenceLinks(f)
     if (d.op == "finish") {
         if (!pending) {
             reportBody(l.conclusion)
@@ -174,7 +187,7 @@ fun Shell.lessonPanel() {
                 if (expanded && tool.summary.isNotBlank())
                     Text(tool.summary, color = accent, fontSize = 12.sp)
             }
-            val output = if (expanded) s.result else l.excerpt
+            val output = if (expanded) s.result else if (linked) "" else l.excerpt
             if (output.isNotBlank()) {
                 val title = if (expanded) t("toolRaw") else f.symbol.ifBlank { t(d.op) }
                 reportSnippet(title, output)

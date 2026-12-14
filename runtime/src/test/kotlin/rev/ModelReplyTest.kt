@@ -33,6 +33,15 @@ class ModelReplyTest {
     }
 
     @Test
+    fun optionalPointHintsCannotInvalidateAnAction() {
+        val arg = """{"op":"program","reviewOf":3,"points":[{"note":"one","quote":"item"},null,{"quote":42},{"note":"missing citation"}]}"""
+        val parsed = decodeAction(obj(reply(call(arg))))
+        check(parsed.str("op") == "program")
+        check(parsed["points"]!!.jsonArray.single().jsonObject.str("quote") == "item")
+        check("points" !in decodeAction(obj(reply(call("""{"op":"program","points":{}}""")))))
+    }
+
+    @Test
     fun rejectsMissingOrUnsafeCalls() {
         val cases =
             listOf(

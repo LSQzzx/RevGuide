@@ -46,3 +46,5 @@
 - v1.4.3 · Matched the walkthrough and step questions to the report typography. Added wrapping step references, copyable excerpts and a scrollbar to both sidebar readers. Long replies open at the latest question.
 
 - v1.4.4 · Added an illustrated quick start, Apache 2.0 license and tag-based macOS release workflow. Installers now include the user guide and license files. Checksum files work directly in the download directory.
+
+- v1.5.0 · Link multiple explanations in one step to native Ghidra code ranges. Follow numbered arrows, hover to isolate a link, and click to reveal an offscreen target. Toggle the overlay independently of follow mode.

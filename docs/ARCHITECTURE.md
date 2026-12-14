@@ -59,3 +59,9 @@ The report owns a Swing card. It mounts an independent Compose reader on entry a
 The horizontal gutters are list content padding. The report header exposes direct export and copy actions because the previous two-item popup was clipped by the 56 dp header panel.
 
 The displayed vertical scrollbar is a Swing JScrollBar adjacent to the Compose reader. A read-only list adapter supplies its measured range. Scroll feedback is suppressed while the thumb is being dragged. The key dispatcher handles paging only for a focus owner in the report layer. Report scrolling is independent of the main analysis dispatcher.
+
+### Evidence arrows
+
+An optional points array accompanies reviewOf in the existing model call. Each note carries one exact quote from that step. The runtime resolves unique occurrences against stored output, discards ambiguous or invented fragments and derives addresses from actual rows. No model-supplied display coordinates are used. StepLog removes orphaned review annotations. The serialized decision carries the notes through replay without a new database schema.
+
+Each mounted Compose pin registers its clipped bounds in logical units. A transparent, non-hit-testing Swing component in the main layered pane resolves them against Ghidra FieldPanel layouts on the EDT. It uses the current decompiler function and displayed text, or the Listing address map. Only a visible source and a resolved target can produce a route. A target beyond the vertical viewport produces a dashed edge indicator. Repaint follows scrolling and layout changes while pins are mounted. Offscreen previews cannot register pins. Popups stay above the overlay.

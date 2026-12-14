@@ -81,6 +81,7 @@ internal fun decodeAction(json: JsonObject): JsonObject {
     val op = args["op"].plain() ?: reject()
     if (op !in reads && op !in writes) reject()
     for ((k, value) in args) {
+        if (k == "points") continue // Optional visual hints are checked against the prior output.
         if (k == "evidence") {
             if (value !is JsonArray || value.any { it.plain()?.toIntOrNull() == null }) reject()
         } else if (value !is JsonPrimitive) reject()
@@ -94,5 +95,13 @@ internal fun decodeAction(json: JsonObject): JsonObject {
     if (op == "finish" && args.str("assessment").isBlank()) reject()
     if (op == "recall" && args["source"] != null && (args.str("source").toIntOrNull() ?: 0) < 1)
         reject()
-    return args
+    if ("points" !in args) return args
+    val points = (args["points"] as? JsonArray).orEmpty().mapNotNull { raw ->
+        val point = raw as? JsonObject ?: return@mapNotNull null
+        val quote = (point["quote"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+        val note = (point["note"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+        if (quote.isNullOrBlank() || note.isNullOrBlank()) return@mapNotNull null
+        buildJsonObject { put("quote", quote); put("note", note) }
+    }
+    return JsonObject(args - "points" + if (points.isEmpty()) emptyMap() else mapOf("points" to JsonArray(points)))
 }

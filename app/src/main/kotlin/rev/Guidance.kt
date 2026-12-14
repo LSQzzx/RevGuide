@@ -10,6 +10,7 @@ data class GuideFrame(
     val target: String,
     val symbol: String,
     val view: String,
+    val points: List<EvidencePoint> = emptyList(),
 )
 
 internal fun panelFor(op: String) =
@@ -74,7 +75,7 @@ class Guidance(val desk: Desk) {
                 else -> s.offsetAddress
             }
         val symbol = s.d.args.str("symbol").ifBlank { desk.bridge.nameAt(target) }
-        return GuideFrame(lesson, phase, target, symbol, panelFor(s.d.op))
+        return GuideFrame(lesson, phase, target, symbol, panelFor(s.d.op), lesson.evidencePoints())
     }
 
     fun restore(index: Int, move: Boolean = true) {

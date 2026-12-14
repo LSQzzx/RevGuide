@@ -83,6 +83,7 @@ class StepLog {
                 if (key == "reviewOf") {
                     args.remove("finding")
                     args.remove("quote")
+                    args.remove("points")
                 }
             }
         }
