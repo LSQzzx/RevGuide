@@ -48,3 +48,5 @@
 - v1.4.4 · Added an illustrated quick start, Apache 2.0 license and tag-based macOS release workflow. Installers now include the user guide and license files. Checksum files work directly in the download directory.
 
 - v1.5.0 · Link multiple explanations in one step to native Ghidra code ranges. Follow numbered arrows, hover to isolate a link, and click to reveal an offscreen target. Toggle the overlay independently of follow mode.
+
+- v1.5.1 · Replaced separate point rows and step chips with clickable phrases in the answer. Arrows follow formatted text across line wraps. History links work in paragraphs and tables and remain inline in Markdown.

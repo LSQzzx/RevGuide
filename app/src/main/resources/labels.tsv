@@ -176,7 +176,7 @@ symbolsHint|Start from the matching symbols. Their names are clues that need ver
 refHint|Check where the selected location is referenced.|看看哪些位置引用了这个地址。
 callsHint|Compare the callers with the functions called here.|对照谁调用了这里，以及这里又调用了谁。
 changeHint|Compare the before and after views to verify this annotation.|对照改动前后的代码，核实标注是否符合证据。
-summaryHint|Review the cited steps behind this conclusion.|点开下方的步骤编号，核对结论所引用的证据。
+summaryHint|Open an inline step reference to review the evidence.|点击正文中的步骤链接，核对结论所引用的证据。
 origin|Analysis goal|本轮任务
 viewResult|Inspect the recorded output for this step.|查看这一步记录的工具结果。
 starting|Choosing the next check…|正在选择下一项检查…

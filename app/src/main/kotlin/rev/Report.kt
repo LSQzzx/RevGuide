@@ -72,38 +72,6 @@ fun Shell.reportActions() {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-internal fun Shell.referencesFor(ids: List<Int>, source: Int) {
-    val steps = desk.ctrl.steps
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        for (i in ids) {
-            val s = steps.getOrNull(i) ?: continue
-            Row(
-                hit(Modifier.widthIn(max = 218.dp)) { jump(i) }
-                    .background(accent.copy(.085f))
-                    .padding(9.dp, 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-            ) {
-                Text(
-                    "#${i+1}   " + t(s.displayOp),
-                    fontSize = 12.sp,
-                    color = accent,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Glyph("out", 14, accent)
-            }
-        }
-        if (source >= 0) askButton(source, true)
-    }
-}
-
 @Composable
 private fun Shell.stepDetails(i: Int, s: Step, steps: List<Step>, visible: Set<Int>) {
     val lesson = steps.lesson(i) ?: return
@@ -121,14 +89,13 @@ private fun Shell.stepDetails(i: Int, s: Step, steps: List<Step>, visible: Set<I
             tool("bubble", t("askHere")) { desk.chat.open(i) }
         }
         val summary = lesson.conclusion.ifBlank { lesson.why }
-        if (summary.isNotBlank()) reportBody(summary)
+        val citations = s.refs.filter { it in 1..i && it - 1 in visible }.toSet()
+        if (summary.isNotBlank()) reportBody(summary, citations, includeMissing = citations)
         if (
             lesson.excerpt.isNotBlank() &&
                 s.d.op in listOf("decompile", "data", "listing", "navigate")
         )
             reportSnippet(s.d.args.str("symbol").ifBlank { t(s.d.op) }, lesson.excerpt)
-        val cited = s.evidenceIds.map { it - 1 }.filter { it in visible }
-        if (cited.isNotEmpty()) referencesFor(cited, -1)
         if (s.d.op in writes && i > 0 && !s.failure) {
             TextButton(
                 {
@@ -173,7 +140,8 @@ fun Shell.report(testScroll: LazyListState? = null) {
             } == true
         }
     val report = end?.let { steps[it] }
-    val parts = rememberReportParts(report?.d?.assessment.orEmpty())
+    val links = report?.refs.orEmpty().filter { it - 1 in visible && it - 1 != end }.toSet()
+    val parts = rememberAnswer(report?.d?.assessment.orEmpty(), links, includeMissing = links)
     val trace = ids.filter { it != end }
 
     val focus = remember { FocusRequester() }
@@ -311,10 +279,7 @@ fun Shell.report(testScroll: LazyListState? = null) {
                 if (end != null && report != null)
                     item("links") {
                         ReadingWidth {
-                            referencesFor(
-                                report.evidenceIds.map { it - 1 }.filter { it in visible },
-                                end,
-                            )
+                            askButton(end, true)
                             if (report.openCheck != null && report.d.next.isNotBlank())
                                 Text(t("nextAim") + " · " + report.d.next, color = warn)
                         }

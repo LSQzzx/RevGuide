@@ -74,7 +74,7 @@ class Launcher : GhidraLaunchable {
                     println("POINTS RESTART OK")
                     desk.history.seek(desk.ctrl.visibleIndices.last())
                     shell.checkMountedReport()
-                    desk.history.seek(0)
+                    shell.checkInlineHistory()
                     check(desk.bridge.p.dataTypeManager.getDataType("/RevGuide/DemoHeader") == null)
                     desk.select(original)
                     check(desk.bridge.p.dataTypeManager.getDataType("/RevGuide/DemoHeader") != null)
@@ -301,7 +301,7 @@ class Launcher : GhidraLaunchable {
                             }
                         Decision(
                             obj(
-                                """{"op":"$op","completion":"complete","address":"$address","objective":"$question","why":"调用方传入一段缓冲区。先看它在哪个条件下被拒绝，就能缩小需要解释的范围。","lookFor":"看高亮的比较语句，再对照下方跳转和返回值。","reviewOf":${c.steps.size},"quote":"0x4f4d4544","points":[{"quote":"0x4f4d4544","note":"按小端序比较文件头的四个字节。"},{"quote":"return -1;","note":"标记不匹配，立即返回错误。"},{"quote":"return 0;","note":"版本或标志不满足时返回零。"}],"finding":"输入的前四个字节必须是 DEMO。比较失败时函数立即返回 -1。","assessment":"按小端字节序读取常量，得到 DEMO。","hypothesis":"文件格式检查","state":"supported","evidence":[${if(op=="decompile")1 else c.steps.size}],"payload":"{\"text\":\"Review\",\"scope\":\"function\"}"}"""
+                                """{"op":"$op","completion":"complete","address":"$address","objective":"$question","why":"调用方传入一段缓冲区。先看它在哪个条件下被拒绝，就能缩小需要解释的范围。","lookFor":"看高亮的比较语句，再对照下方跳转和返回值。","reviewOf":${c.steps.size},"quote":"0x4f4d4544","points":[{"quote":"0x4f4d4544","note":"DEMO"},{"quote":"return -1;","note":"标记不匹配"},{"quote":"return 0;","note":"版本或标志不符合要求"}],"finding":"在[第 1 步导入的样本](#step-1)里，函数先检查文件头的前四个字节是否为 `DEMO`。\n\n如果标记不匹配，函数立即返回 `-1`。如果标记正确，但版本或标志不符合要求，函数会返回 `0`。","assessment":"按小端字节序读取常量，得到 DEMO。","hypothesis":"文件格式检查","state":"supported","evidence":[${if(op=="decompile")1 else c.steps.size}],"payload":"{\"text\":\"Review\",\"scope\":\"function\"}"}"""
                             )
                         )
                     }
@@ -344,7 +344,8 @@ class Launcher : GhidraLaunchable {
                     shell.preview("EvidenceMap", 975, 708) { shell.analysisGraph() }
                     println("GUIDE OK " + desk.guide.frame?.target)
                     check(evidenceGraph(c.steps, "supported").edgeSet().isNotEmpty())
-                    check(shell.markdown(c.steps).contains("[#1](#step-1)"))
+                    check(shell.markdown(c.steps).contains("在[第 1 步导入的样本](#step-1)里"))
+                    check(!shell.markdown(c.steps).contains("[[第 1 步]"))
                     check(shell.markdown(c.steps).contains("Ghidra · Decompiler"))
                     check("Unrecorded attempt" !in c.context(4096))
                     val accepted = c.steps.size

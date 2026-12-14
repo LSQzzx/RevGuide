@@ -64,8 +64,8 @@ fun Shell.markdown(
             if (tool.summary.isNotEmpty())
                 appendLine("**${label("toolSummary")}**  ${tool.summary}\n")
         }
-        for ((k, text) in
-            listOf(
+        val sources = s.refs.filter { it in 1..i && it - 1 in visible }.toSet()
+        val fields = listOf(
                 "aim" to s.d.objective,
                 "why" to lesson.why,
                 "basedOn" to lesson.prior,
@@ -73,14 +73,17 @@ fun Shell.markdown(
                 "actual" to lesson.excerpt,
                 "finding" to lesson.conclusion,
                 "nextAim" to lesson.next,
-            )) {
-            if (text.isNotBlank()) appendLine("**${label(k)}**  $text\n")
-        }
-        if (s.refs.isNotEmpty())
-            appendLine(
-                s.refs.filter { it - 1 in visible }.joinToString("  ") { "[#$it](#step-$it)" } +
-                    "\n"
             )
+        val present = fields.filter { it.first != "actual" }.flatMap { citedSteps(it.second, sources) }
+        val remaining = sources - present.toSet()
+        val citeAt = listOf("finding", "why", "aim", "basedOn", "nextAim", "lookFor")
+            .firstOrNull { key -> fields.any { it.first == key && it.second.isNotBlank() } }
+        for ((k, text) in fields) {
+            if (text.isBlank()) continue
+            val content = if (k == "actual") text else markdownSteps(text, sources)
+            val tail = if (k == citeAt) remaining.joinToString("") { " [#$it](#step-$it)" } else ""
+            appendLine("**${label(k)}**  $content$tail\n")
+        }
         appendLine(s.result.lineSequence().joinToString("\n") { "    $it" })
     }
 }

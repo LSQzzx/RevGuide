@@ -321,6 +321,7 @@ class Control(val desk: Desk) {
             ) {
                 safeArgs.remove("reviewOf")
                 safeArgs.remove("quote")
+                safeArgs.remove("points")
                 safeArgs.remove("finding")
             }
             val d = raw.copy(args = JsonObject(safeArgs))

@@ -40,8 +40,8 @@ internal fun Shell.checkEvidenceArrows(capture: (String) -> Unit) {
         Host.edt {
             val tips = arrows.routes.filter { it.direction == 1 }.map { it.end }
             check(tips.distinct().size == tips.size)
-            arrows.reveal(original, original.points.last())
         }
+        clickFirstPhrase(original.points.last().note, original)
         awaitRoutes("reveal") { it.size == 3 && it.last().box != null }
         Host.edt {
             field.bounds = saved
@@ -61,6 +61,7 @@ internal fun Shell.checkEvidenceArrows(capture: (String) -> Unit) {
         val step = Step(Decision(obj("""{"op":"listing","address":"$address"}""")), lines.joinToString("\n"))
         val decision = Decision(buildJsonObject {
             put("reviewOf", 1)
+            put("finding", "先看 ${lines[1].substringAfter(' ')}，再对照 ${lines[3].substringAfter(' ')}。")
             putJsonArray("points") {
                 for (row in listOf(lines[1], lines[3])) addJsonObject {
                     put("quote", row)
