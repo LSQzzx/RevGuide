@@ -130,6 +130,7 @@ class Bridge(val host: Host, private val onLocation: (String) -> Unit) {
         val last =
             runCatching { target.add((width.coerceIn(1, 64) - 1).toLong()) }.getOrDefault(target)
         Host.edt {
+            if (host.frame.extendedState and java.awt.Frame.ICONIFIED != 0) return@edt
             val tool = host.tool
             if (view.isNotBlank())
                 tool.getComponentProvider(view)?.let { provider ->

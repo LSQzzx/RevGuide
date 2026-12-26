@@ -45,7 +45,7 @@ internal class ButtonHints(private val shell: Shell) {
     }
 
     fun enter(key: Any, label: String, button: Rectangle) {
-        if (shell.motion.moving || shell.desk.closing || !root.isShowing) return
+        if (shell.minimized || shell.motion.moving || shell.desk.closing || !root.isShowing) return
         if (owner === key && text == label) return
         hide()
         text = label
@@ -70,7 +70,7 @@ internal class ButtonHints(private val shell: Shell) {
     }
 
     private fun show() {
-        if (owner == null || !root.isShowing || shell.motion.moving) return hide()
+        if (owner == null || !root.isShowing || shell.minimized || shell.motion.moving) return hide()
         val metrics = root.getFontMetrics(font)
         val size = Dimension(metrics.stringWidth(text) + 20, metrics.height + 10)
         val screen = root.graphicsConfiguration

@@ -35,7 +35,8 @@ class Launcher : GhidraLaunchable {
                 host.onClose = Runnable { shell.desk.shutdown() }
                 ShellFocus.allowPanels(host)
                 shell.mount()
-                if (args.firstOrNull() == "--smoke" && System.getenv("REV_NARROW") == "1")
+                if (args.firstOrNull() == "--smoke" &&
+                    (System.getenv("REV_NARROW") == "1" || System.getenv("REV_MINIMIZE") == "1"))
                     host.frame.setSize(1024, 740)
                 Brand.bind(host.frame)
             }
@@ -318,7 +319,9 @@ class Launcher : GhidraLaunchable {
                             )
                         )
                     }
-                    kotlinx.coroutines.runBlocking { c.run(test) }
+                    shell.whileMinimized("agent") {
+                        kotlinx.coroutines.runBlocking { c.run(test) }
+                    }
                     check(c.state == "finish" && c.steps.last().snapshot.isNotEmpty())
                     check(c.session==chosenBefore && c.review==null && c.steps.size==beforeSteps+4)
                     check(desk.store.sessions(c.branch).single{it.id==chosenBefore}.review==null)

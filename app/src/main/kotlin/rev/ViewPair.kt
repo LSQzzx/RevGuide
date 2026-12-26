@@ -24,7 +24,7 @@ internal class ViewPair(private val ui: Shell) {
             SwingUtilities.isDescendingFrom(event.component, ui.arrows.surface)) endRestore()
     }
 
-    private fun endRestore() {
+    internal fun endRestore() {
         restoring?.stop() ?: return
         restoring = null
         Toolkit.getDefaultToolkit().removeAWTEventListener(userSelection)
@@ -38,7 +38,7 @@ internal class ViewPair(private val ui: Shell) {
         var stable = 0
         var attempts = 0
         restoring = Timer(80) {
-            if (ui.desk.closing || !comparing || ++attempts > 32 || stable >= 10) {
+            if (ui.desk.closing || ui.minimized || !comparing || ++attempts > 32 || stable >= 10) {
                 endRestore()
             } else {
                 val visible = views.all { ui.host.tool.getComponentProvider(it.provider)?.component?.isShowing == true }
@@ -121,6 +121,7 @@ internal class ViewPair(private val ui: Shell) {
     fun arrange(frame: GuideFrame?) {
         check(SwingUtilities.isEventDispatchThread())
         endRestore()
+        if (ui.minimized) return
         val views = if (automatic) frame?.points?.primaryViews().orEmpty() else emptyList()
         val single = views.singleOrNull()?.takeIf { it.isTable }
         if (views.size < 2 && original == null && opened == null && single == null) {
@@ -196,6 +197,7 @@ internal class ViewPair(private val ui: Shell) {
 
     fun activate(view: EvidenceView) {
         endRestore()
+        if (ui.minimized) return
         val provider = ui.host.tool.getComponentProvider(view.provider) ?: return
         if (provider.component.isShowing) return
         ui.hiddenTab(view)?.let {

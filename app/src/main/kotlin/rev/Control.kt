@@ -260,7 +260,7 @@ class Control(val desk: Desk) {
     fun context(limit: Int): String {
         val visible = visibleIndices.toSet()
         fun prompt(budget: Int) =
-            memory.prompt(goal, desk.info, ui.location, steps, budget, visible)
+            memory.prompt(goal, desk.info, desk.guide.contextLocation, steps, budget, visible)
         val notes = listOfNotNull(review?.feedback(), attempt?.feedback()).joinToString("\n")
         if (notes.isEmpty()) return prompt(limit)
         val feedback =

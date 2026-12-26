@@ -89,8 +89,16 @@ internal fun Shell.checkViewPair(capture: (String) -> Unit) {
         println("PAIR $label OK")
     }
     try {
-        Host.edt { desk.guide.frame = view }
-        desk.guide.show(view)
+        whileMinimized("pair") {
+            if (Host.edt { minimized }) {
+                val earlier = saved.copy(target = at)
+                Host.edt { desk.guide.frame = earlier }
+                desk.guide.show(earlier)
+                check(desk.guide.contextLocation == at && location != at)
+            }
+            Host.edt { desk.guide.frame = view }
+            desk.guide.show(view)
+        }
         await("top two", code, text)
         snapshot("Pair")
         Host.edt {
