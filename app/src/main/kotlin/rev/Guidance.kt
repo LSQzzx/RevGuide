@@ -41,17 +41,41 @@ class Guidance(val desk: Desk) {
     var follow by mutableStateOf(ui.prefs.getProperty("follow", "true") == "true")
         private set
 
+    // A single pending cursor keeps model context current without moving the native UI.
+    // Only the EDT writes it. The analysis dispatcher reads it when building prompts.
+    @Volatile private var pendingCursor: String? = null
+    internal val contextLocation get() = pendingCursor ?: ui.location
+
+    internal fun suspendPresentation() {
+        if (follow && ui.page == "browser" && (ui.pair.settling || ui.arrows.locating))
+            pendingCursor = contextLocation
+    }
+
+    internal fun resumePresentation() {
+        if (pendingCursor == null || ui.minimized) return
+        pendingCursor = null
+        if (!follow || ui.page != "browser" || desk.closing) return
+        val current = frame
+        if (current == null) ui.pair.arrange(null) else show(current)
+    }
+
     fun setFollowing(value: Boolean) {
         follow = value
         ui.prefs["follow"] = value.toString()
         ui.save()
         if (value) frame?.let { show(it) }
-        else Host.edt { ui.pair.arrange(null) }
+        else Host.edt {
+            pendingCursor = null
+            ui.pair.arrange(null)
+        }
     }
 
     fun clear() {
         frame = null
-        Host.edt { ui.pair.arrange(null) }
+        Host.edt {
+            pendingCursor = null
+            ui.pair.arrange(null)
+        }
     }
 
     fun show(f: GuideFrame) {
@@ -62,7 +86,13 @@ class Guidance(val desk: Desk) {
                     .minByOrNull { if (it.priority > 0) it.priority else 3 }
                 val target = code?.function?.takeIf { it.isNotBlank() && it != f.lesson.step.d.at } ?: f.target
                 Host.edt {
-                    if (frame != f) return@edt
+                    if (frame != f || desk.closing) return@edt
+                    if (ui.minimized) {
+                        if (follow && ui.page == "browser")
+                            pendingCursor = target.ifBlank { contextLocation }
+                        return@edt
+                    }
+                    pendingCursor = null
                     if (follow) ui.pair.arrange(f)
                     val multi = ui.pair.comparing
                     if (target.isNotBlank() && !(multi && code == null && primary.all { it.isTable })) {
@@ -116,7 +146,10 @@ class Guidance(val desk: Desk) {
                 describe(it.copy(step = step), "result")
             }
         if (move) frame?.let(::show)
-        else if (follow) Host.edt { ui.pair.arrange(frame) }
+        else if (follow) Host.edt {
+            if (ui.minimized && ui.page == "browser") pendingCursor = contextLocation
+            else ui.pair.arrange(frame)
+        }
     }
 
     private suspend fun linger(ms: Long) {

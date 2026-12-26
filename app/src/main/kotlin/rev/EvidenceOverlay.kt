@@ -38,6 +38,7 @@ internal class EvidenceOverlay(private val shell: Shell) : LayerUI<JComponent>()
     private var clicked: EvidencePoint? = null
     private var attempts = 0
     private val settle = Timer(70) { settleView() }
+    internal val locating get() = settle.isRunning
     internal var preview by mutableStateOf<Peek?>(null)
         private set
     private val peekDelay = Timer(250) {
@@ -58,7 +59,7 @@ internal class EvidenceOverlay(private val shell: Shell) : LayerUI<JComponent>()
     private var damage = Rectangle()
     private var outline = Rectangle()
     private val refresh = Timer(16) { tick ->
-        if (!surface.isShowing || shell.motion.moving || shell.desk.closing) return@Timer
+        if (!surface.isShowing || shell.motion.moving || shell.desk.closing || shell.minimized) return@Timer
         val now = System.nanoTime()
         val active = shell.frame.isActive
         (tick.source as Timer).delay = if (active) 16 else 180
@@ -98,11 +99,25 @@ internal class EvidenceOverlay(private val shell: Shell) : LayerUI<JComponent>()
     fun wrap(view: JComponent): JLayer<JComponent> =
         JLayer(view, this).also { surface = it }
 
-    fun close() {
+    fun suspendTracking() {
         settle.stop()
+        pending.clear()
+        pendingFrame = null
+        clicked = null
         peekDelay.stop()
-        tables.clear()
+        hovered = null
+        preview = null
         refresh.stop()
+    }
+
+    fun resumeTracking() {
+        dirty = true
+        if (pins.isNotEmpty()) refresh.start()
+    }
+
+    fun close() {
+        suspendTracking()
+        tables.clear()
         pins.clear()
         native.clear()
         routes = emptyList()
@@ -113,7 +128,7 @@ internal class EvidenceOverlay(private val shell: Shell) : LayerUI<JComponent>()
         if (shell.desk.closing) return
         pins[key] = Pin(frame, point, Point(x, y), Color(color))
         dirty = true
-        if (!refresh.isRunning) refresh.start()
+        if (!shell.minimized && !refresh.isRunning) refresh.start()
     }
 
     fun removePin(key: Any) {
@@ -161,7 +176,7 @@ internal class EvidenceOverlay(private val shell: Shell) : LayerUI<JComponent>()
     // seek a later step on behalf of an earlier one.
     private fun settleView() {
         val frame = pendingFrame
-        if (frame == null || frame != shell.desk.guide.frame || shell.page != "browser" ||
+        if (shell.minimized || frame == null || frame != shell.desk.guide.frame || shell.page != "browser" ||
             (clicked == null && !shell.desk.guide.follow) || ++attempts > 100) {
             if (attempts > 100 && clicked != null) shell.status = shell.t("missingTarget")
             pending.clear()

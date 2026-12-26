@@ -48,7 +48,9 @@ object Brand : GhidraApplicationInformationDisplayFactory() {
 
     fun bind(frame: JFrame) {
         main = frame
-        frame.iconImages = artwork
+        // On macOS AWT maps frame icons to NSWindow.miniwindowImage, replacing
+        // the live thumbnail. Keep the application artwork on the Taskbar only.
+        frame.iconImages = emptyList()
         if (Taskbar.isTaskbarSupported()) {
             val dock = Taskbar.getTaskbar()
             if (dock.isSupported(Taskbar.Feature.ICON_IMAGE)) dock.iconImage = artwork.last()
@@ -58,7 +60,7 @@ object Brand : GhidraApplicationInformationDisplayFactory() {
     fun verify(frame: JFrame) {
         check(ApplicationInformationDisplayFactory.getLargestWindowIcon() === artwork.last())
         check(ApplicationInformationDisplayFactory.getHomeIcon() === home)
-        check(frame.iconImages.contains(artwork.last()))
+        check(frame.iconImages.isEmpty()) { "The minimized window must use the system preview" }
         check(artwork.last().width == 1024)
         if (
             Taskbar.isTaskbarSupported() &&

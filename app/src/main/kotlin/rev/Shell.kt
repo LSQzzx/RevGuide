@@ -73,6 +73,8 @@ class Shell(val host: Host, val home: File, val prefs: Properties) {
     internal var showArrows by mutableStateOf(prefs["guide.arrows"] != "false")
     private val reportCard = JPanel(BorderLayout())
     val frame = host.frame
+    // A minimized Swing frame can still report isShowing. Check the state on the EDT.
+    internal val minimized get() = frame.extendedState and java.awt.Frame.ICONIFIED != 0
     internal var wheelStep by mutableStateOf(WheelStep.saved(prefs.getProperty("wheel.step")))
     internal val codeScroll = CodeScroll(host) { wheelStep }
 
@@ -188,7 +190,7 @@ class Shell(val host: Host, val home: File, val prefs: Properties) {
             }
         (cards.layout as CardLayout).show(cards, card)
         arrange()
-        if (id == "browser") {
+        if (id == "browser" && !minimized) {
             val current = desk.guide.frame
             val primary = current?.points?.primaryViews()?.firstOrNull()
             if (desk.guide.follow && current != null) {
@@ -435,6 +437,22 @@ class Shell(val host: Host, val home: File, val prefs: Properties) {
                     if (page == "home" && view.isVisible) view
                     else super.getDefaultComponent(container)
             }
+        frame.addWindowListener(object : java.awt.event.WindowAdapter() {
+            override fun windowIconified(e: java.awt.event.WindowEvent) {
+                hints.hide()
+                desk.guide.suspendPresentation()
+                pair.endRestore()
+                arrows.suspendTracking()
+            }
+
+            override fun windowDeiconified(e: java.awt.event.WindowEvent) {
+                SwingUtilities.invokeLater {
+                    if (desk.closing || minimized || !frame.isShowing) return@invokeLater
+                    desk.guide.resumePresentation()
+                    arrows.resumeTracking()
+                }
+            }
+        })
         host.show()
         codeScroll.start()
         SwingUtilities.invokeLater {
