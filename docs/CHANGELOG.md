@@ -62,3 +62,5 @@
 - v1.7.1 · Button hints appear above their controls and dismiss on exit. Automatic two-view hints explain when the layout stays unchanged. Scrolling uses direct panel rendering and smaller browser repaints.
 
 - v1.7.2 · Keep automatic two-view comparison enabled when a narrow window forces Ghidra to reposition a divider. Dragging the native divider still hands layout control to the user.
+
+- v1.7.3 · Keep replay arrows and click targets aligned when the native decompiler renumbers temporary variables. Preserve the original quote and refuse ambiguous matches.

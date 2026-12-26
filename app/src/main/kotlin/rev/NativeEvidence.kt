@@ -2,8 +2,10 @@ package rev
 
 import docking.widgets.fieldpanel.FieldPanel
 import docking.widgets.fieldpanel.support.AnchoredLayout
+import ghidra.app.decompiler.component.ClangTextField
 import ghidra.app.decompiler.component.DecompilerPanel
 import ghidra.app.services.CodeViewerService
+import ghidra.program.model.address.Address
 import java.awt.Rectangle
 import java.math.BigInteger
 import javax.swing.SwingUtilities
@@ -18,7 +20,7 @@ internal data class NativeTarget(
 internal class NativeEvidence(private val ui: Shell) {
     private var source: Any? = null
     private var step: GuideFrame? = null
-    private var indices = emptyMap<EvidencePoint, Int>()
+    private var indices = emptyMap<EvidencePoint, CodeCitation>()
 
     fun clear() {
         source = null
@@ -47,20 +49,37 @@ internal class NativeEvidence(private val ui: Shell) {
         if (data.program !== program || !function.body.contains(at)) return null
         if (source !== data || step !== frame) {
             // Native wrapping can change the pixel rectangles without changing line indices.
-            val wanted = frame.points.map { it.line }.toSet()
+            val fields = panel.fields
+            val code = frame.points.filter { it.view == EvidenceView.CODE }
+            val wanted = code.map { it.line }.toSet()
             val matches = mutableMapOf<String, Int>()
-            for ((i, textField) in panel.fields.withIndex()) {
+            val byAddress = frame.codeAddresses.mapValues { (_, value) ->
+                program.addressFactory.getAddress(value)?.takeIf { function.body.contains(it) }
+            }
+            val anchors = byAddress.values.filterNotNull().toSet()
+            val rows = mutableMapOf<Address, MutableList<Int>>()
+            for ((i, textField) in fields.withIndex()) {
                 val text = textField.text.trim()
                 if (text in wanted) matches[text] = if (text in matches) -1 else i
+                if (anchors.isEmpty() || text.isEmpty() || textField !is ClangTextField) continue
+                val line = textField.firstToken?.lineParent ?: continue
+                for (token in line.allTokens) {
+                    val address = token.minAddress ?: continue
+                    if (address !in anchors) continue
+                    val hits = rows.getOrPut(address) { mutableListOf() }
+                    if (hits.lastOrNull() != i) hits.add(i)
+                }
             }
-            indices = frame.points.mapNotNull { item ->
-                val index = matches[item.line]?.takeIf { it >= 0 } ?: return@mapNotNull null
-                item to index
+            indices = code.mapNotNull { item ->
+                val candidates = rows[byAddress[item]].orEmpty()
+                val match = resolveCitation(item, matches[item.line], candidates) { fields[it].text.trim() }
+                match?.let { item to it }
             }.toMap()
             step = frame
             source = data
         }
-        return NativeTarget(field, (indices[point] ?: return null).toBigInteger(), point.quote)
+        val match = indices[point] ?: return null
+        return NativeTarget(field, match.index.toBigInteger(), match.fragment)
     }
 }
 

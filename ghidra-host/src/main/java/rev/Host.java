@@ -167,7 +167,8 @@ public final class Host extends DefaultProjectManager {
                         var address=token.getMinAddress();
                         if (anchor==null && address!=null && f.getBody().contains(address)) anchor=address;
                     }
-                    if (anchor!=null) lines.putIfAbsent(text.toString().trim(),anchor.toString(true));
+                    // A repeated statement cannot safely identify one instruction.
+                    if (anchor!=null) lines.merge(text.toString().trim(),anchor.toString(true), (a,b) -> "");
                 }
             }
             return result.getDecompiledFunction().getC();

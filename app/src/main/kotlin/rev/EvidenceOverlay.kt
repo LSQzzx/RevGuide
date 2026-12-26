@@ -192,7 +192,8 @@ internal class EvidenceOverlay(private val shell: Shell) : LayerUI<JComponent>()
         shell.pair.activate(point.view)
         val target = native.locate(frame, point)
         if (point.view == EvidenceView.CODE && target == null && point.function.isNotBlank()) {
-            runCatching { shell.desk.bridge.focus(point.function, 1, point.line, "Decompiler") }
+            val address = frame.codeAddresses[point] ?: point.function
+            runCatching { shell.desk.bridge.focus(address, 1, point.line, "Decompiler") }
                 .onFailure { shell.status = it.message.orEmpty() }
         } else if (point.view == EvidenceView.LISTING && !shell.pair.comparing) {
             runCatching { shell.desk.bridge.focus(point.address, 1, point.line, "Listing") }

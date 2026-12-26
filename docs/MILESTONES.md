@@ -61,3 +61,5 @@
 - v1.7.1 · Check mounted guide and header hints, multi-display placement, fractional panel input and the report, assistant and native Listing render paths.
 
 - v1.7.2 · Reproduce the release runner's narrow workspace, exercise automatic comparison and verify that an explicit divider drag still takes precedence.
+
+- v1.7.3 · Check address-backed decompiler citations, translated fragment bounds and rejection of changed expressions. Verify replay without rewriting recorded evidence.

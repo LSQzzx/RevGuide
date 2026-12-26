@@ -93,3 +93,7 @@ ViewPair snapshots the Ghidra window manager layout on the EDT. It uses two nati
 Table lookups validate the current program, invalidate row indices on model updates and translate model rows through the current sort/filter. Deferred scrolling yields to Swing while providers load and is cancelled when the step changes. A missing or filtered target never causes a filter reset or a jump to another history step.
 
 Ghidra 12.1.2 adjusts its saved divider percentage when a pane hits its minimum size. The layout signature therefore tracks provider membership, active state, tab groups and split orientation. ViewPair separately detects drag events on the native SplitPanel divider under this browser and releases automatic layout control. The listener is detached on shutdown.
+
+### Decompiler citations on replay
+
+The background decompiler and the CodeBrowser can assign different numbers to temporary variables. Guidance retains a per-citation address from the current program's versioned line map for the current decompile step. Duplicate source lines have no inferred address. On the EDT, NativeEvidence indexes Clang token addresses once per native decompile result and guide frame. A numbered-local translation is allowed only on one row at the same address in the same function. The local prefixes, repeated operand identities and all surrounding text must agree. The live fragment supplies the box coordinates. The stored quote remains unchanged. Other steps without an address map retain the unique exact-line lookup.
