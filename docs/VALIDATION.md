@@ -184,3 +184,13 @@ The final patch passed 61 unit tests, the narrow full suite with restart, the se
 All 65 unit tests passed. Coverage includes renumbered temporaries, partial quotes, repeated operands, changed casts and constants, missing anchors and ambiguous targets. The desktop fixture checked the primary instruction address, a mismatching operator, the original evidence boxes and navigation. The full restart suite, standalone smoke run and verification from the mounted read-only DMG passed.
 
 After a normal restart the original history step showed the inline arrow and box on the corresponding native statement despite different temporary numbers. The digest over session, step, branch, side question, usage and pending rows stayed unchanged. Translation requires an address-backed current decompile result. If the expression changes or the address cannot identify a unique compatible statement, the UI avoids speculative remapping.
+
+## v1.7.4
+
+A real macOS minimize test reproduced one unsolicited deiconify event during automatic two-view docking. The frame ended up minimized again. Checking only its final state missed this failure. The old build also supplied seven frame icons.
+
+The corrected fixture completed its analysis, annotation and persistence while minimized. A second minimize cycle deferred an intermediate target and a paired-view change. Both cycles recorded zero unsolicited deiconify events, an unchanged native cursor and an empty frame icon list. After restore the requested Decompiler and Defined Strings panes were visible with their evidence. A local test-only AppKit observer also reported no custom miniwindow image for either minimized window. The taskbar artwork check passed. The operating system owns the generated preview and may group minimized windows under the application icon.
+
+All 65 unit tests, the opt-in desktop suite with restart, and the separate smoke run passed.
+
+The packaged app passed both minimize cycles and paired-view restoration from the mounted read-only DMG. Signature, version and SHA-256 checks passed. The development app restarted into the previous workspace, history position and native address, with unchanged session, step, branch, question, usage and pending records. The custom thumbnail override was checked through AppKit. Direct visual inspection of the Dock tile was unavailable.

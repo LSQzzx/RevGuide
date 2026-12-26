@@ -97,3 +97,9 @@ Ghidra 12.1.2 adjusts its saved divider percentage when a pane hits its minimum 
 ### Decompiler citations on replay
 
 The background decompiler and the CodeBrowser can assign different numbers to temporary variables. Guidance retains a per-citation address from the current program's versioned line map for the current decompile step. Duplicate source lines have no inferred address. On the EDT, NativeEvidence indexes Clang token addresses once per native decompile result and guide frame. A numbered-local translation is allowed only on one row at the same address in the same function. The local prefixes, repeated operand identities and all surrounding text must agree. The live fragment supplies the box coordinates. The stored quote remains unchanged. Other steps without an address map retain the unique exact-line lookup.
+
+### Minimized workspaces
+
+The EDT checks the frame's ICONIFIED bit before native navigation, docking changes and delayed tab selection. The guide keeps one pending cursor for the model while normal analysis and persistence continue. Iconification cancels any outstanding tab and arrow timers. On restore, the current guide frame is applied once if the same workspace is still following. The window manager never replays a list of hidden layout changes.
+
+Brand keeps the macOS application artwork on Taskbar. The frame's icon list stays empty because [OpenJDK 21](https://github.com/openjdk/jdk21u/blob/master/src/java.desktop/macosx/classes/sun/lwawt/macosx/CPlatformWindow.java) forwards frame icons to the [AppKit miniwindow image](https://developer.apple.com/documentation/appkit/nswindow/miniwindowimage). The system can then generate the window preview itself.

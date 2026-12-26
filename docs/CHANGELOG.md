@@ -64,3 +64,5 @@
 - v1.7.2 · Keep automatic two-view comparison enabled when a narrow window forces Ghidra to reposition a divider. Dragging the native divider still hands layout control to the user.
 
 - v1.7.3 · Keep replay arrows and click targets aligned when the native decompiler renumbers temporary variables. Preserve the original quote and refuse ambiguous matches.
+
+- v1.7.4 · Fixed unexpected window restoration during automatic view changes. The Dock can now show a window thumbnail while retaining the RevGuide application icon.

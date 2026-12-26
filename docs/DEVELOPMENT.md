@@ -59,3 +59,7 @@ Run `REV_SCROLL_PROFILE=1 scripts/check` on the same desktop and display scale f
 ## Narrow-window regression
 
 Use `REV_NARROW=1 scripts/check` to start the fixture in a 1024 × 740 window. This setting applies only to smoke launches. Check for `PAIR top two OK`, `MANUAL DIVIDER OK`, `DUAL VIEW OK` and `RESTART OK`. When upgrading Ghidra, verify the native divider class against the bundled Docking source.
+
+## Minimize and resume
+
+On a logged-in macOS desktop run `REV_MINIMIZE=1 scripts/check`. The isolated fixture uses a non-zoomed window and counts native iconify and deiconify events. The analysis and paired-view cases must remain minimized until the test explicitly restores them. Both `MINIMIZE agent OK` and `MINIMIZE pair OK` are required. The same opt-in flag also works with `scripts/verify-image`.
