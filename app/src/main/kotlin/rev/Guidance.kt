@@ -11,6 +11,7 @@ data class GuideFrame(
     val symbol: String,
     val view: String,
     val points: List<EvidencePoint> = emptyList(),
+    val codeAddresses: Map<EvidencePoint, String> = emptyMap(),
 )
 
 internal fun panelFor(op: String) =
@@ -92,7 +93,14 @@ class Guidance(val desk: Desk) {
         val points = lesson.evidencePoints { number ->
             if (number - 1 in ctrl.visibleIndices) ctrl.steps.getOrNull(number - 1) else null
         }
-        return GuideFrame(lesson, phase, target, symbol, panelFor(s.d.op), points)
+        // Reuse the background decompilation. Never use a step's generic cursor as
+        // the address of every citation or start another decompiler from the EDT.
+        val anchors = points.mapNotNull { point ->
+            if (point.view != EvidenceView.CODE || point.function != s.d.at ||
+                point.source != lesson.number || s.d.op != "decompile") return@mapNotNull null
+            desk.bridge.lineAddress(point.function, point.line)?.let { point to it }
+        }.toMap()
+        return GuideFrame(lesson, phase, target, symbol, panelFor(s.d.op), points, anchors)
     }
 
     fun restore(index: Int, move: Boolean = true) {

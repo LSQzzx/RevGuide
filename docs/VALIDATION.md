@@ -178,3 +178,9 @@ The separate smoke run and read-only arm64 DMG test passed, including the mounte
 The [v1.7.1 release run](https://github.com/LSQzzx/RevGuide/actions/runs/49346747748) stopped during read-only DMG verification. In a local 1024 × 740 smoke window the same first comparison showed Decompiler and Listing with automatic layout disabled. The only layout difference was a horizontal divider changing from 143 to 238 thousandths without a user drag. The fixed build passed the same narrow-window comparison including native table switches and layout restoration.
 
 The final patch passed 61 unit tests, the narrow full suite with restart, the separate smoke run and normal-size read-only DMG verification. The native divider drag test disabled auto layout and the toggle re-enabled it on both sizes. The release checks continue to require two resolved target boxes and a hidden-tab citation.
+
+## v1.7.3
+
+All 65 unit tests passed. Coverage includes renumbered temporaries, partial quotes, repeated operands, changed casts and constants, missing anchors and ambiguous targets. The desktop fixture checked the primary instruction address, a mismatching operator, the original evidence boxes and navigation. The full restart suite, standalone smoke run and verification from the mounted read-only DMG passed.
+
+After a normal restart the original history step showed the inline arrow and box on the corresponding native statement despite different temporary numbers. The digest over session, step, branch, side question, usage and pending rows stayed unchanged. Translation requires an address-backed current decompile result. If the expression changes or the address cannot identify a unique compatible statement, the UI avoids speculative remapping.

@@ -67,8 +67,9 @@ class Bridge(val host: Host, private val onLocation: (String) -> Unit) {
     }
 
     fun lineAddress(at: String, excerpt: String): String? {
-        if (mappedProgram !== host.active || at != mappedAddress) return null
-        return lineMap[excerpt.trim()]
+        if (mappedProgram !== host.active || at != mappedAddress ||
+            mappedVersion != mappedProgram?.modificationNumber) return null
+        return lineMap[excerpt.trim()]?.takeIf { it.isNotBlank() }
     }
 
     fun nameAt(at: String): String {

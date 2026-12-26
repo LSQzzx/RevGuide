@@ -25,6 +25,18 @@ internal fun Shell.checkEvidenceArrows(capture: (String) -> Unit) {
     }
     check(original.points.size == 3)
     awaitRoutes("decompiler") { it.size == 3 && it.any { route -> route.box != null } }
+    Host.edt {
+        val primary = original.points.first()
+        check(original.codeAddresses[primary] == original.target)
+        val native = NativeEvidence(this)
+        val expected = checkNotNull(native.locate(original, primary))
+        // Force address-based resolution without relying on an exact match in another row.
+        val missing = primary.copy(line = primary.line.replace("!=", "=="))
+        val changed = original.copy(points = listOf(missing), codeAddresses = mapOf(missing to original.target))
+        check(native.locate(changed, missing) == null)
+        check(native.locate(original, primary) == expected)
+    }
+    println("CODE CITATION ADDRESS OK")
     measureMotion()
     checkButtonHints()
     capture("Arrows")
